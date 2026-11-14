@@ -43,3 +43,6 @@ next-env.d.ts
 
 # Report input files are filled with real brand data: never commit
 docs/report-inputs/
+
+# CLI data pulls from UpBase (may contain internal data)
+/.data/

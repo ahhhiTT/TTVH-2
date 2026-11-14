@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "redash": "node --env-file=.env.local scripts/upbase-data/redash.mjs",
+    "om": "node --env-file=.env.local scripts/upbase-data/openmetadata.mjs",
+    "catalog": "node --env-file=.env.local scripts/upbase-data/catalog.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.117.3",
