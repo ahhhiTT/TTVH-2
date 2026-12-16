@@ -6,7 +6,8 @@
 //   1 Point = 15 minutes, rounded to 1 decimal. Cấp 1..6 = 5/15/30/60/90/120 minutes
 //   = 0,5/1/2/4/6/8 Point. Meeting and Learning ("Theo lịch Lark") = real minutes / 15.
 //   Target 32 Point per person per day, above 40 the leader reviews the day.
-//   Standard tasks are generated per primary store; their time slot is fixed.
+//   Standard tasks are generated per primary store (Growth PIC only, Director 16/12/2026);
+//   their time slot is fixed.
 //   Factor H multiplies tasks marked "Áp dụng H": values are TBD (1,0 until set).
 
 import { DAY_END, DAY_START, GROUP_COMPANY, WORK, WORK_MINUTES } from "./catalog";
@@ -31,10 +32,8 @@ export function levelFromMinutes(m: number): LevelCode {
   return m <= 15 ? "C2" : m <= 30 ? "C3" : m <= 60 ? "C4" : m <= 90 ? "C5" : "C6";
 }
 
-// Frequency text from the catalogue -> does the task happen on this day?
-export function occurs(freq: string, day: string) {
-  const f = freq.trim();
-  if (!isWorkday(day)) return false;
+// Frequency text from the catalogue -> does the rule name this calendar date?
+function matches(f: string, day: string) {
   const date = parseDay(day).getDate();
   if (f === "Hằng ngày") return true;
   if (f.startsWith("Thứ 6")) return weekday(day) === 5;
@@ -44,6 +43,23 @@ export function occurs(freq: string, day: string) {
   if (/D\+1/.test(f) && isDoubleDay(addDays(day, -1))) return true;
   if (/DDay|đôi/i.test(f) && isDoubleDay(day)) return true;
   return (f.replace(/D[-+]1/g, "").match(/\d+/g) ?? []).map(Number).includes(date);
+}
+
+// Does the task happen on this working day? A date-based task whose date falls on a
+// non-working day moves to the last working day before it (Director, 16/12/2026).
+// Follow-up tasks ("D+1 ...": report and clean-up after a campaign) cannot run before
+// the campaign, so they move to the next working day instead.
+export function occurs(freq: string, day: string) {
+  const f = freq.trim();
+  if (!isWorkday(day)) return false;
+  if (matches(f, day)) return true;
+  if (f === "Hằng ngày" || f.startsWith("Thứ 6")) return false;
+  if (/D\+1/.test(f)) {
+    for (let d = addDays(day, -1); !isWorkday(d); d = addDays(d, -1)) if (matches(f, d)) return true;
+    return false;
+  }
+  for (let d = addDays(day, 1); !isWorkday(d); d = addDays(d, 1)) if (matches(f, d)) return true;
+  return false;
 }
 
 export function adhocOn(a: Adhoc, day: string) {
