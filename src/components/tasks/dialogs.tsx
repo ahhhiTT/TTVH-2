@@ -2,12 +2,12 @@
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { NewTask } from "@/lib/tasks/actions";
-import { AD_HOC_GROUPS, DAY_END, DAY_START, GROUP_LEARNING, GROUP_MEETING } from "@/lib/tasks/catalog";
+import { AD_HOC_GROUPS, ALL_STORES, DAY_END, DAY_START, GROUP_LEARNING, GROUP_MEETING } from "@/lib/tasks/catalog";
 import { levelFromMinutes } from "@/lib/tasks/engine";
 import { dmy, hm, isWorkday, lateLabel, nextWorkday } from "@/lib/tasks/time";
-import type { LevelCode, StoreRef, Suggestion, TaskItem } from "@/lib/tasks/types";
+import type { Level, LevelCode, StoreRef, Suggestion, TaskItem } from "@/lib/tasks/types";
 import { buttonPrimary, buttonSecondary, cx } from "../ui";
-import { fill, LateMark, LEVEL_LABEL, type T } from "./parts";
+import { fill, LateMark, LEVEL_LABEL, pts, type T } from "./parts";
 
 const field = "h-10 w-full rounded-xl border border-hairline-strong bg-canvas px-3 text-sm text-ink";
 const label = "grid gap-1.5 text-[13px] font-medium text-ink";
@@ -191,6 +191,7 @@ export function NewTaskDialog(p: {
   people: { id: string; name: string }[];
   stores: { id: string; label: string }[];
   suggestions: Suggestion[];
+  levels: Level[];
   levelMinutes: (c: LevelCode) => number;
   onClose: () => void;
   onSubmit: (task: NewTask) => void;
@@ -204,14 +205,16 @@ export function NewTaskDialog(p: {
   const [applyH, setApplyH] = useState(false);
   const [assignees, setAssignees] = useState<string[]>(p.leader ? [] : [p.meId]);
   const [day, setDay] = useState(p.day);
-  const [later, setLater] = useState(false);
+  // No time slot: the task waits in "Chưa xếp giờ". Leaders giving work default to that.
+  const [later, setLater] = useState(p.leader);
+  const [guide, setGuide] = useState(false);
   const [start, setStart] = useState(Math.min(990, Math.max(DAY_START, 540)));
   const [end, setEnd] = useState(Math.min(990, Math.max(DAY_START, 540)) + 30);
   const [repeat, setRepeat] = useState<NewTask["repeat"]>("none");
   const [err, setErr] = useState<Record<string, boolean>>({});
   const self = assignees.length === 1 && assignees[0] === p.meId;
   const meeting = group === GROUP_MEETING || group === GROUP_LEARNING;
-  const effLevel = meeting ? "LARK" : level === "auto" && (!self || later) ? "C2" : level;
+  const effLevel = meeting ? "LARK" : level === "auto" && later ? "C2" : level;
   const others = p.people.filter((x) => x.id !== p.meId).map((x) => x.id);
 
   const pickSuggestion = (i: string) => {
@@ -224,7 +227,7 @@ export function NewTaskDialog(p: {
   };
   const toggle = (id: string) => setAssignees((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]));
   const submit = () => {
-    const e: Record<string, boolean> = { name: !name.trim(), assign: !assignees.length, day: !day, time: self && !later && (level === "auto" || meeting) && end <= start };
+    const e: Record<string, boolean> = { name: !name.trim(), assign: !assignees.length, day: !day, time: !later && (level === "auto" || meeting) && end <= start };
     setErr(e);
     if (Object.values(e).some(Boolean)) return;
     p.onSubmit({
@@ -234,9 +237,9 @@ export function NewTaskDialog(p: {
       level: effLevel,
       applyH,
       day,
-      start: self && !later ? start : null,
+      start: later ? null : start,
       // A fixed level gives the length; "auto" and meetings use the chosen end time.
-      end: self && !later && (effLevel === "auto" || effLevel === "LARK") ? end : null,
+      end: !later && (effLevel === "auto" || effLevel === "LARK") ? end : null,
       repeat,
       assignees,
       goal: goal.trim(),
@@ -275,8 +278,10 @@ export function NewTaskDialog(p: {
             <span>{t.store}</span>
             <select className={field} value={storeId} onChange={(e) => setStoreId(e.target.value)}>
               <option value="">{t.storeNone}</option>
+              <option value={ALL_STORES}>{t.storeAll}</option>
               {p.stores.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
             </select>
+            {storeId === ALL_STORES && <span className="text-xs font-normal text-body">{t.storeAllNote}</span>}
           </label>
           <label className={label}>
             <span>{t.goal}</span>
@@ -295,11 +300,27 @@ export function NewTaskDialog(p: {
                 <span className="flex h-10 items-center text-xs text-body">{t.levelLark}</span>
               ) : (
                 <select className={field} value={level === "LARK" ? "C2" : level} onChange={(e) => setLevel(e.target.value as LevelCode | "auto")}>
-                  {self && !later && <option value="auto">{t.levelAuto}</option>}
-                  {(["C1", "C2", "C3", "C4", "C5", "C6"] as const).map((c) => <option key={c} value={c}>{LEVEL_LABEL[c]}</option>)}
+                  {!later && <option value="auto">{t.levelAuto}</option>}
+                  {p.levels.map((l) => <option key={l.code} value={l.code}>{LEVEL_LABEL[l.code]} · {pts(l.points)} P</option>)}
                 </select>
               )}
             </label>
+          </div>
+          <div className="rounded-xl bg-panel px-3 py-2 text-xs text-body">
+            <button type="button" className="flex w-full items-center justify-between font-semibold text-ink" aria-expanded={guide} onClick={() => setGuide(!guide)}>
+              {t.levelGuide}
+              <span aria-hidden>{guide ? "−" : "+"}</span>
+            </button>
+            {guide && (
+              <ul className="tabular mt-1.5 grid gap-0.5">
+                {p.levels.map((l) => (
+                  <li key={l.code} className={cx(l.code === level && !meeting && "font-semibold text-ink")}>
+                    {fill(t.levelRow, { label: LEVEL_LABEL[l.code], m: l.minutes, p: pts(l.points) })}
+                  </li>
+                ))}
+                <li className={cx(meeting && "font-semibold text-ink")}>{t.levelGuideLark}</li>
+              </ul>
+            )}
           </div>
           <label className="flex items-center gap-2 text-[13px] text-ink">
             <input type="checkbox" checked={applyH} onChange={(e) => setApplyH(e.target.checked)} className="size-4" />
@@ -338,60 +359,56 @@ export function NewTaskDialog(p: {
             <input type="date" className={cx(field, err.day && "border-error")} value={day} onChange={(e) => setDay(e.target.value)} />
             <Err show={!!err.day} t={t} />
           </label>
-          {self ? (
-            <>
-              <div className={label}>
-                <span>{t.schedule}</span>
-                <div className="flex flex-wrap gap-1.5">
-                  {[false, true].map((v) => (
-                    <button type="button" key={String(v)} aria-pressed={later === v} onClick={() => setLater(v)} className={cx("h-8 rounded-full border px-3 text-xs font-semibold", later === v ? "border-primary bg-primary text-on-primary" : "border-hairline-strong text-ink")}>
-                      {v ? t.scheduleLater : t.scheduleNow}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              {later ? (
-                <p className="rounded-xl bg-panel px-3 py-2 text-xs text-body">{t.scheduleLaterNote}</p>
-              ) : (
-                <div className="grid grid-cols-2 gap-3">
-                  <label className={label}>
-                    <span>{t.start}</span>
-                    <select className={field} value={start} onChange={(e) => { const v = Number(e.target.value); setStart(v); if (end <= v) setEnd(Math.min(DAY_END, v + 30)); }}>
-                      {TIMES.slice(0, -1).map((m) => <option key={m} value={m}>{hm(m)}</option>)}
-                    </select>
-                  </label>
-                  {level === "auto" || meeting ? (
-                    <label className={label}>
-                      <span>{t.end}</span>
-                      <select className={cx(field, err.time && "border-error")} value={end} onChange={(e) => setEnd(Number(e.target.value))}>
-                        {TIMES.filter((m) => m > start).map((m) => <option key={m} value={m}>{hm(m)}</option>)}
-                      </select>
-                    </label>
-                  ) : (
-                    <div className={label}>
-                      <span>{t.end}</span>
-                      <span className="tabular flex h-10 items-center text-sm text-body">{hm(start + p.levelMinutes(level as LevelCode))}</span>
-                    </div>
-                  )}
-                  {level === "auto" && !meeting && (
-                    <p className="col-span-2 text-xs text-body">
-                      {t.levelAuto}: <b className="text-ink">{LEVEL_LABEL[levelFromMinutes(end - start)]}</b>
-                    </p>
-                  )}
-                </div>
-              )}
+          <div className={label}>
+            <span>{t.schedule}</span>
+            <div className="flex flex-wrap gap-1.5">
+              {[false, true].map((v) => (
+                <button type="button" key={String(v)} aria-pressed={later === v} onClick={() => { setLater(v); if (v && level === "auto") setLevel("C2"); }} className={cx("h-8 rounded-full border px-3 text-xs font-semibold", later === v ? "border-primary bg-primary text-on-primary" : "border-hairline-strong text-ink")}>
+                  {self ? (v ? t.scheduleLater : t.scheduleNow) : v ? t.scheduleAssignee : t.scheduleFixed}
+                </button>
+              ))}
+            </div>
+          </div>
+          {later ? (
+            <p className="rounded-xl bg-panel px-3 py-2 text-xs text-body">{self ? t.scheduleLaterNote : t.scheduleAssigneeNote}</p>
+          ) : (
+            <div className="grid grid-cols-2 gap-3">
               <label className={label}>
-                <span>{t.repeat}</span>
-                <select className={field} value={repeat} onChange={(e) => setRepeat(e.target.value as NewTask["repeat"])}>
-                  <option value="none">{t.repeatNone}</option>
-                  <option value="daily">{t.repeatDaily}</option>
-                  <option value="weekly">{t.repeatWeekly}</option>
+                <span>{t.start}</span>
+                <select className={field} value={start} onChange={(e) => { const v = Number(e.target.value); setStart(v); if (end <= v) setEnd(Math.min(DAY_END, v + 30)); }}>
+                  {TIMES.slice(0, -1).map((m) => <option key={m} value={m}>{hm(m)}</option>)}
                 </select>
               </label>
-            </>
-          ) : (
-            assignees.length > 0 && <p className="rounded-xl bg-panel px-3 py-2 text-xs text-body">{fill(t.assignNote, { n: assignees.length })}</p>
+              {level === "auto" || meeting ? (
+                <label className={label}>
+                  <span>{t.end}</span>
+                  <select className={cx(field, err.time && "border-error")} value={end} onChange={(e) => setEnd(Number(e.target.value))}>
+                    {TIMES.filter((m) => m > start).map((m) => <option key={m} value={m}>{hm(m)}</option>)}
+                  </select>
+                </label>
+              ) : (
+                <div className={label}>
+                  <span>{t.end}</span>
+                  <span className="tabular flex h-10 items-center text-sm text-body">{hm(start + p.levelMinutes(level as LevelCode))}</span>
+                </div>
+              )}
+              {level === "auto" && !meeting && (
+                <p className="col-span-2 text-xs text-body">
+                  {t.levelAuto}: <b className="text-ink">{LEVEL_LABEL[levelFromMinutes(end - start)]}</b>
+                </p>
+              )}
+              {!self && <p className="col-span-2 text-xs text-body">{t.scheduleFixedNote}</p>}
+            </div>
           )}
+          <label className={label}>
+            <span>{t.repeat}</span>
+            <select className={field} value={repeat} onChange={(e) => setRepeat(e.target.value as NewTask["repeat"])}>
+              <option value="none">{t.repeatNone}</option>
+              <option value="daily">{t.repeatDaily}</option>
+              <option value="weekly">{t.repeatWeekly}</option>
+            </select>
+          </label>
+          {!self && assignees.length > 0 && <p className="rounded-xl bg-panel px-3 py-2 text-xs text-body">{fill(t.assignNote, { n: assignees.length })}</p>}
         </div>
       </div>
     </Modal>

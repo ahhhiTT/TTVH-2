@@ -13,6 +13,7 @@ import { DayCalendar } from "./day-calendar";
 import { DayFlow } from "./day-flow";
 import { CheckoutDialog, LateDialog, MoveDialog, NewTaskDialog, PasteDialog, PlanDialog } from "./dialogs";
 import { MonthHeat } from "./month-heat";
+import { PerfPanel } from "./perf-panel";
 import { btn, fill, pts, type T } from "./parts";
 import { PixelCat, type CatHandle } from "./pixel-cat";
 import { TaskList } from "./task-list";
@@ -71,18 +72,23 @@ export function TasksApp({ bundle, t }: { bundle: Bundle; t: T }) {
   const toast = (text: string) => setToastMsg({ text, id: Date.now() });
   const go = (params: Record<string, string | null>) => {
     const q = new URLSearchParams();
-    const base: Record<string, string | null> = { d: day, p: data.personId === data.meId ? null : data.personId, v: data.view === "team" ? "team" : null, ...params };
+    const base: Record<string, string | null> = { d: day, p: data.personId === data.meId ? null : data.personId, v: data.leader ? data.view : null, ...params };
     for (const [k, v] of Object.entries(base)) if (v) q.set(k, v);
     router.push(`/tasks${q.size ? `?${q}` : ""}`);
   };
   const patch = (f: (b: Bundle) => Bundle) => setOpt({ base: bundle, data: f(data) });
-  const run = (fn: () => Promise<Result>, after?: () => void) =>
+  const run = <R extends Result>(fn: () => Promise<R>, after?: (r: R) => void) =>
     startTransition(async () => {
-      const r = await fn();
-      if (!r.ok) {
+      let r: R | null = null;
+      try {
+        r = await fn();
+      } catch {
+        r = null;
+      }
+      if (!r || !r.ok) {
         setOpt(null);
-        toast(t.errors[r.error as keyof T["errors"]] ?? t.errors.generic);
-      } else after?.();
+        toast((r && !r.ok && t.errors[r.error as keyof T["errors"]]) || t.errors.generic);
+      } else after?.(r);
     });
 
   // ---------- celebrations ----------
@@ -304,7 +310,7 @@ export function TasksApp({ bundle, t }: { bundle: Bundle; t: T }) {
                   key={v}
                   role="tab"
                   aria-selected={data.view === v}
-                  onClick={() => go({ v: v === "team" ? "team" : null, p: null })}
+                  onClick={() => go({ v, p: null })}
                   className={cx("h-8 rounded-full px-3 text-[13px] font-semibold", data.view === v ? "bg-primary text-on-primary" : "text-body hover:text-ink")}
                 >
                   {v === "me" ? t.tabMe : t.tabTeam}
@@ -336,15 +342,28 @@ export function TasksApp({ bundle, t }: { bundle: Bundle; t: T }) {
         <TeamView
           t={t}
           day={day}
+          today={today}
           team={data.team}
           assigned={data.assigned ?? []}
           settings={data.settings}
-          onOpen={(id) => go({ v: null, p: id === data.meId ? null : id })}
+          onOpen={(id) => go({ v: "me", p: id === data.meId ? null : id })}
           onRecall={(id) => run(() => recallTask({ adhocId: id }))}
           onNew={() => setDlg({ kind: "new" })}
         />
       ) : (
         <>
+          <PerfPanel
+            t={t}
+            title={data.readOnly ? fill(t.dashOf, { name: data.personName }) : t.dash}
+            list={list}
+            summary={s}
+            day={day}
+            today={today}
+            now={now}
+            settings={data.settings}
+            templates={data.templates}
+            state={state}
+          />
           <DayFlow
             t={t}
             list={list}
@@ -513,11 +532,20 @@ export function TasksApp({ bundle, t }: { bundle: Bundle; t: T }) {
           people={data.people}
           stores={data.allStores}
           suggestions={data.suggestions}
+          levels={data.settings.levels}
           levelMinutes={(c) => levelMinutes(data.settings, c)}
           onClose={() => setDlg(null)}
           onSubmit={(task: NewTask) => {
             setDlg(null);
-            run(() => createTasks([task]));
+            const others = task.assignees.filter((id) => id !== data.meId);
+            run(
+              () => createTasks([task]),
+              (r) => {
+                const n = r.ok && "count" in r && r.count ? r.count : task.assignees.length;
+                const who = others.length === 1 ? (data.people.find((x) => x.id === others[0])?.name ?? "") : fill(t.peopleCount, { n: others.length });
+                toast(others.length ? fill(t.toastAssigned, { n, who }) : fill(t.toastCreated, { n }));
+              },
+            );
           }}
         />
       )}
@@ -530,7 +558,10 @@ export function TasksApp({ bundle, t }: { bundle: Bundle; t: T }) {
           onClose={() => setDlg(null)}
           onSubmit={(tasks: NewTask[]) => {
             setDlg(null);
-            run(() => createTasks(tasks));
+            run(
+              () => createTasks(tasks),
+              (r) => toast(fill(t.toastCreated, { n: r.ok && "count" in r && r.count ? r.count : tasks.length })),
+            );
           }}
         />
       )}

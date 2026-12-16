@@ -113,3 +113,6 @@ export const GROUP_MEETING = "Meeting";
 export const GROUP_LEARNING = "Learning";
 export const GROUP_OTHER = "Khác";
 export const AD_HOC_GROUPS = ["Execution", "Report", "Research", GROUP_MEETING, GROUP_LEARNING, GROUP_OTHER];
+
+// New task "store" value meaning one task per store the receiver is Growth PIC of on that day.
+export const ALL_STORES = "__all";

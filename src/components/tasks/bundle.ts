@@ -8,6 +8,8 @@ export interface TeamRow {
   stores: number;
   plan: number;
   earned: number;
+  n: number;
+  done: number;
   late: number;
   waiting: number;
   load: number;
@@ -22,6 +24,7 @@ export interface AssignedRow {
   personName: string;
   name: string;
   day: string;
+  start: number | null;
   level: string;
   status: TaskStatus;
 }
