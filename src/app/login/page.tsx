@@ -2,35 +2,59 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AuthCard } from "@/components/auth-card";
 import { LoginForm } from "@/components/auth-forms";
-import { buttonPrimary, buttonSecondary, cx } from "@/components/ui";
+import { buttonPrimary, cx } from "@/components/ui";
 import { demoSignIn } from "@/lib/actions";
 import { getData } from "@/lib/data/dataset";
 import type { Role } from "@/lib/data/types";
+import { type LarkError, larkConfigured } from "@/lib/lark";
 import { demoMode, getCurrentUser, getI18n } from "@/lib/session";
 
 const ROLE_ORDER: Role[] = ["director", "manager", "teamlead", "staff", "viewer", "brand"];
 
-export default async function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ lark?: string }> }) {
   if (await getCurrentUser()) redirect("/");
   const { locale, t } = await getI18n();
 
   if (!demoMode()) {
+    const { lark } = await searchParams;
+    const larkError = lark && lark in t.login.larkErrors ? t.login.larkErrors[lark as LarkError] : null;
+    const ready = larkConfigured();
     return (
       <AuthCard t={t} locale={locale}>
         <h1 className="text-[22px] font-semibold tracking-[-0.5px]">{t.login.title}</h1>
-        <p className="mt-1 mb-5 text-sm text-body">{t.login.realSubtitle}</p>
-        <LoginForm t={t.login} />
-        <p className="mt-4 text-sm text-body">
-          {t.login.firstTime}{" "}
-          <Link href="/activate" className="font-medium text-ink underline underline-offset-4">
-            {t.login.activateLink}
-          </Link>
-        </p>
-        <p className="mt-1 text-[12.5px] text-muted">{t.login.forgot}</p>
+        <p className="mt-1 mb-5 text-sm text-body">{t.login.larkTitle}</p>
+        {larkError && (
+          <p role="alert" className="mb-3 rounded-md bg-warning-soft px-3 py-2 text-[13px] text-warning">
+            {larkError}
+          </p>
+        )}
+        {ready ? (
+          // Plain link: the route handler redirects to Lark (not a client-side navigation).
+          <a href="/auth/lark" className={cx(buttonPrimary, "w-full")}>
+            {t.login.lark}
+          </a>
+        ) : (
+          <>
+            <button disabled className={cx(buttonPrimary, "w-full")}>
+              {t.login.lark}
+            </button>
+            {lark !== "not_configured" && <p className="mt-2 text-[12.5px] text-muted">{t.login.larkNotReady}</p>}
+          </>
+        )}
         <div className="my-5 h-px bg-hairline" />
-        <button disabled className={cx(buttonSecondary, "w-full")}>
-          {t.login.larkSecond}
-        </button>
+        <details open={!ready} className="group">
+          <summary className="cursor-pointer text-sm font-medium text-ink">{t.login.orEmail}</summary>
+          <div className="mt-4">
+            <LoginForm t={t.login} />
+            <p className="mt-4 text-sm text-body">
+              {t.login.firstTime}{" "}
+              <Link href="/activate" className="font-medium text-ink underline underline-offset-4">
+                {t.login.activateLink}
+              </Link>
+            </p>
+            <p className="mt-1 text-[12.5px] text-muted">{t.login.forgot}</p>
+          </div>
+        </details>
       </AuthCard>
     );
   }

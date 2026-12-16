@@ -15,7 +15,10 @@ running Planning, Execution (checklist, SLA) and Report, plus career path / L&D.
   Accounts are activated with a one-time code the Director creates on /settings/data (People tab);
   passwords are scrypt hashes, sessions are revocable rows in `sessions`, 5 failed tries per
   15 min lock an email. Without Supabase (local sample) the demo account picker is used.
-  Lark sign-in is the planned second method.
+  Sign in with Lark (`src/lib/lark.ts`, routes `/auth/lark` + `/auth/lark/callback`) is the main
+  button: OAuth code + PKCE against a self-built Lark app (env `LARK_APP_ID`, `LARK_APP_SECRET`,
+  optional `LARK_TENANT_KEY`); the Lark email or enterprise email must match an active person.
+  Without the env vars the button is disabled and email + password stays the way in.
 - Bilingual vi/en via `src/lib/i18n/dictionaries.ts` (cookie `ttvh2_locale`).
   Every user-visible string goes in both dictionaries, no hard-coded text.
 - `/` is the department homepage (public, richer when signed in). The KPI

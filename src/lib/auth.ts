@@ -57,9 +57,9 @@ async function tooManyFails(email: string) {
   return (count ?? 0) >= MAX_FAILS;
 }
 
-const logAttempt = (email: string, ok: boolean) => supabase()!.from("login_attempts").insert({ email: norm(email), ok });
+export const logAttempt = (email: string, ok: boolean) => supabase()!.from("login_attempts").insert({ email: norm(email), ok });
 
-async function startSession(personId: string) {
+export async function startSession(personId: string) {
   const token = randomBytes(32).toString("base64url");
   const expires = new Date(Date.now() + SESSION_DAYS * 86400000);
   const { error } = await supabase()!.from("sessions").insert({
