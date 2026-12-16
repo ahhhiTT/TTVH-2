@@ -6,10 +6,10 @@
 import { revalidatePath } from "next/cache";
 import { getData } from "../data/dataset";
 import { getCurrentUser } from "../session";
-import { AD_HOC_GROUPS, GROUP_COMPANY } from "./catalog";
+import { AD_HOC_GROUPS, ALL_STORES, GROUP_COMPANY } from "./catalog";
 import { adhocOn, levelFromMinutes, levelMinutes, summarize } from "./engine";
-import { assignable, INTERNAL, serverDay } from "./load";
-import { audit, getAdhoc, getDay, insertAdhoc, insertMove, saveDay, saveMarks, undoMoves, updateAdhoc } from "./store";
+import { assignable, INTERNAL, serverDay, storesFor } from "./load";
+import { audit, getAdhoc, getDay, insertAdhoc, loadConfig, insertMove, saveDay, saveMarks, undoMoves, updateAdhoc } from "./store";
 import { ISO_DAY, isWorkday, lateLabel, nextWorkday } from "./time";
 import type { Adhoc, AnyLevel, DayState, TaskStatus } from "./types";
 
@@ -95,20 +95,22 @@ export interface NewTask {
   source: "self" | "paste";
 }
 
-export async function createTasks(tasks: NewTask[]): Promise<Result> {
+export async function createTasks(tasks: NewTask[]): Promise<Result & { count?: number }> {
   const user = await me();
   if (!user) return fail("forbidden");
   if (!Array.isArray(tasks) || !tasks.length || tasks.length > 50) return fail("invalid");
   const d = await getData();
   const allowed = new Set(assignable(d, user));
   const storeIds = new Set(d.listStores().map((s) => s.id));
+  const { settings } = await loadConfig();
   const rows: Omit<Adhoc, "id">[] = [];
   for (const t of tasks) {
     const name = clip(t.name, 300);
     const assignees = [...new Set(t.assignees ?? [])];
     if (!name || !ISO_DAY.test(t.day) || !assignees.length) return fail("invalid");
     if (assignees.some((p) => p !== user.id && !allowed.has(p))) return fail("forbidden");
-    if (t.storeId !== null && !storeIds.has(t.storeId)) return fail("invalid");
+    const all = t.storeId === ALL_STORES;
+    if (t.storeId !== null && !all && !storeIds.has(t.storeId)) return fail("invalid");
     const timed = t.start !== null;
     if (timed && (t.start! % 15 !== 0 || t.start! < 0 || (t.end !== null && (t.end % 15 !== 0 || t.end <= t.start! || t.end > 1440)))) return fail("invalid");
     let level = t.level;
@@ -120,31 +122,44 @@ export async function createTasks(tasks: NewTask[]): Promise<Result> {
     const group = AD_HOC_GROUPS.includes(t.group) || t.group === GROUP_COMPANY ? t.group : AD_HOC_GROUPS[0];
     for (const p of assignees) {
       const self = p === user.id;
-      rows.push({
-        personId: p,
-        day: t.day,
-        name,
-        storeId: t.storeId,
-        group: self ? group : GROUP_COMPANY,
-        level,
-        applyH: !!t.applyH,
-        // Tasks given to someone else are never pre-scheduled: the receiver picks the time.
-        start: self && timed ? t.start : null,
-        end: self && timed && (t.end !== null || level === "LARK") ? (t.end ?? t.start! + 30) : null,
-        repeat: ["none", "daily", "weekly"].includes(t.repeat) ? t.repeat : "none",
-        skipDays: [],
-        source: self ? (t.source === "paste" ? "paste" : "self") : "assigned",
-        assignedBy: self ? null : user.id,
-        movedFrom: null,
-        goal: clip(t.goal, 500) || null,
-        createdBy: user.id,
-        archivedAt: null,
+      const targets = all ? storesFor(d, p, t.day, new Map()).map((s) => s.id) : [t.storeId];
+      // With a time slot and several stores, the tasks follow one another instead of overlapping.
+      const len = timed ? (t.end !== null ? t.end - t.start! : level === "LARK" ? 30 : levelMinutes(settings, level)) : 0;
+      (targets.length ? targets : [null]).forEach((storeId, i) => {
+        const at = timed ? Math.min(t.start! + i * len, 1440 - Math.max(15, len)) : null;
+        rows.push({
+          personId: p,
+          day: t.day,
+          name,
+          storeId,
+          group: self ? group : GROUP_COMPANY,
+          level,
+          applyH: !!t.applyH,
+          // The assigner either sets a slot or leaves it to the receiver (start null).
+          start: at,
+          end: at !== null && (t.end !== null || level === "LARK") ? at + len : null,
+          repeat: ["none", "daily", "weekly"].includes(t.repeat) ? t.repeat : "none",
+          skipDays: [],
+          source: self ? (t.source === "paste" ? "paste" : "self") : "assigned",
+          assignedBy: self ? null : user.id,
+          movedFrom: null,
+          goal: clip(t.goal, 500) || null,
+          createdBy: user.id,
+          archivedAt: null,
+        });
       });
     }
   }
-  const made = await insertAdhoc(rows);
-  for (const a of made.filter((x) => x.source === "assigned")) await audit(user.id, "tk_adhoc", String(a.id), "create", null, { to: a.personId, name: a.name, day: a.day, level: a.level });
-  return done();
+  if (rows.length > 500) return fail("invalid");
+  try {
+    const made = await insertAdhoc(rows);
+    for (const a of made.filter((x) => x.source === "assigned")) await audit(user.id, "tk_adhoc", String(a.id), "create", null, { to: a.personId, name: a.name, day: a.day, level: a.level, start: a.start });
+    revalidatePath("/tasks");
+    return { ok: true, count: made.length };
+  } catch (e) {
+    console.error("createTasks", e);
+    return fail("generic");
+  }
 }
 
 // ---------- delete own ad-hoc task ----------

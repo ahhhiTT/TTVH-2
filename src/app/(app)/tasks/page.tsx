@@ -37,13 +37,17 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
   const internalVisible = d.listUsers().filter((u) => vis.has(u.id) && INTERNAL.has(u.role));
   const pParam = one(sp.p);
   const personId = leader && pParam && vis.has(pParam) ? pParam : user.id;
-  const view = leader && one(sp.v) === "team" ? "team" : "me";
+  // A leader with no store of their own lands on the team view.
+  const vParam = one(sp.v);
+  const view = leader && (vParam === "team" || (!vParam && !pParam && !d.activeAssignments(day).some((a) => a.userId === user.id && a.isPrimary))) ? "team" : "me";
 
-  // The month of the day (heat map) plus the week around it (week view).
+  // The month of the day (heat map), the week around it (week view)
   const monthStart = `${day.slice(0, 8)}01`;
   const monthEnd = addDays(`${addDays(monthStart, 32).slice(0, 8)}01`, -1);
   const mon = mondayOf(day);
-  const from = mon < monthStart ? mon : monthStart;
+  // ...and the 10 working days before it (performance panel).
+  const back = addDays(day < today ? day : today, -16);
+  const from = [mon, monthStart, back].sort()[0];
   const to = addDays(mon, 6) > monthEnd ? addDays(mon, 6) : monthEnd;
 
   const cfg = await loadConfig();
@@ -68,6 +72,8 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
           stores: state.stores.length,
           plan: s.plan,
           earned: s.earned,
+          n: s.n,
+          done: s.done,
           late: s.late,
           waiting: s.waiting,
           load: s.load,
@@ -85,6 +91,7 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
       personName: allNames.get(a.personId) ?? a.personId,
       name: a.name,
       day: a.day,
+      start: a.start,
       level: a.level,
       status: gs.marks.find((m) => m.personId === a.personId && m.key === `a${a.id}`)?.status ?? "todo",
     }));

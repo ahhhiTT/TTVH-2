@@ -33,7 +33,7 @@ export function DayCalendar(p: Props) {
   const { t, summary: s } = p;
   const wait = p.list.filter((x) => x.adhocId !== null && x.start === null);
   const placed = p.list.filter((x) => x.adhocId !== null && x.start !== null && x.level !== "LARK");
-  const showTray = p.mode !== "week" && (wait.length > 0 || placed.length > 0);
+  const showTray = p.mode !== "week";
   const used = s.meetMinutes + s.taskMinutes;
   const h = (m: number) => `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, "0") : ""}`;
 
@@ -288,14 +288,18 @@ function Tray(p: Props & { wait: TaskItem[]; placed: TaskItem[] }) {
         </button>
       </div>
       {help && <p className="mt-2 rounded-lg bg-canvas p-2 text-xs leading-relaxed text-body">{t.trayHelp}</p>}
-      <div className="mt-1">{p.wait.length ? p.wait.map((x) => row(x, false)) : <p className="py-2 text-xs text-body">{t.allScheduled}</p>}</div>
+      <div className="mt-1">{p.wait.length ? p.wait.map((x) => row(x, false)) : <p className="py-2 text-xs text-body">{p.placed.length ? t.allScheduled : t.trayEmpty}</p>}</div>
       {p.wait.length > 0 && (
         <button className={cx("mt-2 flex w-full", btn("secondary", "sm"))} disabled={p.locked} onClick={p.onAutofit}>
           {t.autofit}
         </button>
       )}
-      <h4 className="mt-4 text-[13px] font-semibold text-ink">{t.scheduled}</h4>
-      <div className="mt-1">{p.placed.length ? p.placed.map((x) => row(x, true)) : <p className="py-2 text-xs text-body">{t.noneYet}</p>}</div>
+      {p.placed.length > 0 && (
+        <>
+          <h4 className="mt-4 text-[13px] font-semibold text-ink">{t.scheduled}</h4>
+          <div className="mt-1">{p.placed.map((x) => row(x, true))}</div>
+        </>
+      )}
     </aside>
   );
 }

@@ -47,6 +47,8 @@ running Planning, Execution (checklist, SLA) and Report, plus career path / L&D.
   A date-based task on a non-working day moves to the working day before (D+1 follow-ups: the
   working day after). Only primary Growth PIC stores generate tasks. Factor H, holidays and Lark
   calendar sync are TBD. Catalogue is edited on `/settings/tasks`.
+  New tasks: store "all" (`ALL_STORES`) makes one task per Growth PIC store of each receiver; an
+  assigner may set a time slot or leave it to the receiver. Leaders with no store open on the team view.
   Without Supabase the module runs on an in-memory store labelled as sample.
 - `/metrics`: metric dictionary for the weekly report (internal roles only), generated into
   `src/lib/metric-dictionary.ts` by `scripts/metrics/build_dictionary.py` from the Director's
