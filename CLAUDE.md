@@ -36,6 +36,13 @@ running Planning, Execution (checklist, SLA) and Report, plus career path / L&D.
   plans, costs outside the marketplace, shop health and weekly review are typed into `wr_inputs`
   (month left empty = sum of weeks). Weeks are month-clipped Fri..Thu (`periods.ts`). Per-store
   settings (self channel accounts, product lines for booking) in `stores.report_config`.
+- `/tasks` (Công việc & SLA): Point-based daily tasks. Standard tasks are generated on read from
+  `tk_templates` x the person's primary store assignments x the date (`src/lib/tasks/engine.ts`,
+  frequency rules in `occurs()`); only marks, ad-hoc tasks, day state (plan / check-out) and moves
+  are stored (`tk_*` tables, `scripts/tasks/schema.sql`). Point rules confirmed by the Director
+  16/12/2026: Cấp 1..6 = 0,5/1/2/4/6/8 Point, Meeting/Learning = minutes / 15, target 32, warning 40.
+  Factor H, holidays and Lark calendar sync are TBD. Catalogue is edited on `/settings/tasks`.
+  Without Supabase the module runs on an in-memory store labelled as sample.
 - `/metrics`: metric dictionary for the weekly report (internal roles only), generated into
   `src/lib/metric-dictionary.ts` by `scripts/metrics/build_dictionary.py` from the Director's
   metric file. Never hand-edit the generated file; status is "confirmed" only when the file

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MODULE_META } from "@/components/module-meta";
-import { buttonPrimary, Card, Notice, PageHeader, Tbd, td, th } from "@/components/ui";
+import { buttonPrimary, buttonSecondary, Card, Notice, PageHeader, Tbd, td, th } from "@/components/ui";
 import { getData } from "@/lib/data/dataset";
 import type { Role } from "@/lib/data/types";
 import { KPI_DEFINITIONS } from "@/lib/kpi-definitions";
@@ -37,9 +37,14 @@ export default async function SettingsPage() {
       <PageHeader accent={MODULE_META.settings.accent} title={t.settings.title} subtitle={t.settings.subtitle} />
       <div className="mb-6">
         <Notice>{t.settings.editNote}</Notice>
-        <Link href="/settings/data" className={`${buttonPrimary} mt-3`}>
-          {t.admin.openAdmin}
-        </Link>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Link href="/settings/data" className={buttonPrimary}>
+            {t.admin.openAdmin}
+          </Link>
+          <Link href="/settings/tasks" className={buttonSecondary}>
+            {t.tasksAdmin.open}
+          </Link>
+        </div>
       </div>
 
       <div className="space-y-6">
