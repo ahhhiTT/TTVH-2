@@ -1,0 +1,264 @@
+"use server";
+
+// Mutations for Công việc & SLA. Every function checks who is calling and what
+// they may touch; the browser's copy of the day is never trusted.
+
+import { revalidatePath } from "next/cache";
+import { getData } from "../data/dataset";
+import { getCurrentUser } from "../session";
+import { AD_HOC_GROUPS, GROUP_COMPANY } from "./catalog";
+import { adhocOn, levelFromMinutes, levelMinutes, summarize } from "./engine";
+import { assignable, INTERNAL, serverDay } from "./load";
+import { audit, getAdhoc, getDay, insertAdhoc, insertMove, saveDay, saveMarks, undoMoves, updateAdhoc } from "./store";
+import { ISO_DAY, isWorkday, lateLabel, nextWorkday } from "./time";
+import type { Adhoc, AnyLevel, DayState, TaskStatus } from "./types";
+
+export type Result = { ok: true } | { ok: false; error: string };
+const fail = (error: string): Result => ({ ok: false, error });
+const LEVELS = new Set(["C1", "C2", "C3", "C4", "C5", "C6", "LARK"]);
+const STATUSES = new Set(["todo", "doing", "blocked", "done"]);
+const clip = (s: unknown, n: number) => String(s ?? "").trim().slice(0, n);
+
+async function me() {
+  const user = await getCurrentUser();
+  if (!user || !INTERNAL.has(user.role)) return null;
+  return user;
+}
+const done = (): Result => {
+  revalidatePath("/tasks");
+  return { ok: true };
+};
+const locked = async (personId: string, day: string) => !!(await getDay(personId, day))?.checkedOutAt;
+
+// ---------- status ----------
+export async function setStatus(input: { day: string; keys: string[]; status: TaskStatus; lateReason?: string }): Promise<Result> {
+  const user = await me();
+  if (!user) return fail("forbidden");
+  const { day, status } = input;
+  if (!ISO_DAY.test(day) || !STATUSES.has(status) || !Array.isArray(input.keys) || !input.keys.length) return fail("invalid");
+  if (await locked(user.id, day)) return fail("locked");
+  const d = await getData();
+  const { list, today, minute } = await serverDay(d, user.id, day);
+  const byKey = new Map(list.map((t) => [t.key, t]));
+  const items = input.keys.map((k) => byKey.get(k));
+  if (items.some((t) => !t)) return fail("invalid");
+  const reason = clip(input.lateReason, 500);
+  const late = items.filter((t) => t!.late && status === "done");
+  if (late.length && reason.length < 5) return fail("reason");
+  await saveMarks(
+    items.map((t) => ({
+      personId: user.id,
+      key: t!.key,
+      day,
+      status,
+      lateReason: t!.late && status === "done" ? reason : null,
+      lateLabel: t!.late && status === "done" ? (day < today ? `>1d` : lateLabel(Math.max(1, minute - (t!.end ?? minute)))) : null,
+    })),
+    user.id,
+  );
+  if (late.length) await audit(user.id, "tk_marks", `${user.id}|${day}`, "update", null, { late: late.map((t) => t!.key), reason });
+  return done();
+}
+
+// ---------- time slots (ad-hoc only; standard tasks are fixed) ----------
+export async function setTimes(input: { day: string; items: { adhocId: number; start: number | null }[] }): Promise<Result> {
+  const user = await me();
+  if (!user) return fail("forbidden");
+  if (!ISO_DAY.test(input.day) || !Array.isArray(input.items)) return fail("invalid");
+  if (await locked(user.id, input.day)) return fail("locked");
+  const d = await getData();
+  const { cfg } = await serverDay(d, user.id, input.day);
+  for (const it of input.items) {
+    const a = await getAdhoc(Number(it.adhocId));
+    if (!a || a.personId !== user.id || a.archivedAt) return fail("invalid");
+    if (it.start !== null && (!Number.isInteger(it.start) || it.start % 15 !== 0 || it.start < 0 || it.start > 1425)) return fail("invalid");
+    const dur = a.start !== null && a.end !== null ? a.end - a.start : levelMinutes(cfg.settings, a.level);
+    // A task created with a start and an end keeps its length; others take the level's length.
+    await updateAdhoc(a.id, { start: it.start, end: it.start === null ? null : a.end !== null ? it.start + dur : null });
+  }
+  return done();
+}
+
+// ---------- create ----------
+export interface NewTask {
+  name: string;
+  storeId: string | null;
+  group: string;
+  level: AnyLevel | "auto";
+  applyH: boolean;
+  day: string;
+  start: number | null;
+  end: number | null;
+  repeat: Adhoc["repeat"];
+  assignees: string[];
+  goal: string;
+  source: "self" | "paste";
+}
+
+export async function createTasks(tasks: NewTask[]): Promise<Result> {
+  const user = await me();
+  if (!user) return fail("forbidden");
+  if (!Array.isArray(tasks) || !tasks.length || tasks.length > 50) return fail("invalid");
+  const d = await getData();
+  const allowed = new Set(assignable(d, user));
+  const storeIds = new Set(d.listStores().map((s) => s.id));
+  const rows: Omit<Adhoc, "id">[] = [];
+  for (const t of tasks) {
+    const name = clip(t.name, 300);
+    const assignees = [...new Set(t.assignees ?? [])];
+    if (!name || !ISO_DAY.test(t.day) || !assignees.length) return fail("invalid");
+    if (assignees.some((p) => p !== user.id && !allowed.has(p))) return fail("forbidden");
+    if (t.storeId !== null && !storeIds.has(t.storeId)) return fail("invalid");
+    const timed = t.start !== null;
+    if (timed && (t.start! % 15 !== 0 || t.start! < 0 || (t.end !== null && (t.end % 15 !== 0 || t.end <= t.start! || t.end > 1440)))) return fail("invalid");
+    let level = t.level;
+    if (level === "auto") {
+      if (!timed || t.end === null) return fail("invalid");
+      level = levelFromMinutes(t.end - t.start!);
+    }
+    if (!LEVELS.has(level)) return fail("invalid");
+    const group = AD_HOC_GROUPS.includes(t.group) || t.group === GROUP_COMPANY ? t.group : AD_HOC_GROUPS[0];
+    for (const p of assignees) {
+      const self = p === user.id;
+      rows.push({
+        personId: p,
+        day: t.day,
+        name,
+        storeId: t.storeId,
+        group: self ? group : GROUP_COMPANY,
+        level,
+        applyH: !!t.applyH,
+        // Tasks given to someone else are never pre-scheduled: the receiver picks the time.
+        start: self && timed ? t.start : null,
+        end: self && timed && (t.end !== null || level === "LARK") ? (t.end ?? t.start! + 30) : null,
+        repeat: ["none", "daily", "weekly"].includes(t.repeat) ? t.repeat : "none",
+        skipDays: [],
+        source: self ? (t.source === "paste" ? "paste" : "self") : "assigned",
+        assignedBy: self ? null : user.id,
+        movedFrom: null,
+        goal: clip(t.goal, 500) || null,
+        createdBy: user.id,
+        archivedAt: null,
+      });
+    }
+  }
+  const made = await insertAdhoc(rows);
+  for (const a of made.filter((x) => x.source === "assigned")) await audit(user.id, "tk_adhoc", String(a.id), "create", null, { to: a.personId, name: a.name, day: a.day, level: a.level });
+  return done();
+}
+
+// ---------- delete own ad-hoc task ----------
+export async function deleteTask(input: { day: string; adhocId: number; scope: "day" | "series" }): Promise<Result> {
+  const user = await me();
+  if (!user) return fail("forbidden");
+  const a = await getAdhoc(Number(input.adhocId));
+  if (!a || a.archivedAt || a.personId !== user.id || a.createdBy !== user.id || a.source === "assigned") return fail("forbidden");
+  if (!ISO_DAY.test(input.day) || !adhocOn(a, input.day)) return fail("invalid");
+  if (await locked(user.id, input.day)) return fail("locked");
+  if (a.repeat !== "none" && input.scope === "day") {
+    await updateAdhoc(a.id, { skipDays: [...a.skipDays, input.day] });
+    await audit(user.id, "tk_adhoc", String(a.id), "update", { skipDays: a.skipDays }, { skipDays: [...a.skipDays, input.day] });
+  } else {
+    const at = new Date().toISOString();
+    await updateAdhoc(a.id, { archivedAt: at });
+    await audit(user.id, "tk_adhoc", String(a.id), "archive", { name: a.name, day: a.day }, { archivedAt: at });
+  }
+  return done();
+}
+
+// Move one ad-hoc occurrence to another day. Returns what to restore on reopen.
+async function moveOne(a: Adhoc, fromDay: string, toDay: string, actorId: string): Promise<DayState["moved"][number]> {
+  const key = a.repeat !== "none" && a.day !== fromDay ? `a${a.id}@${fromDay}` : `a${a.id}`;
+  if (a.repeat === "none") {
+    const restore = { day: a.day, movedFrom: a.movedFrom, source: a.source };
+    await updateAdhoc(a.id, { day: toDay, movedFrom: fromDay, source: a.source === "assigned" ? "assigned" : "moved" });
+    return { key, adhocId: a.id, restore };
+  }
+  await updateAdhoc(a.id, { skipDays: [...a.skipDays, fromDay] });
+  const [copy] = await insertAdhoc([
+    { ...a, day: toDay, repeat: "none", skipDays: [], source: "moved", movedFrom: fromDay, createdBy: actorId === a.personId ? a.createdBy : actorId, archivedAt: null },
+  ]);
+  return { key, adhocId: copy.id, restore: null };
+}
+
+export async function moveTask(input: { day: string; adhocId: number; toDay: string; reason: string; note: string }): Promise<Result> {
+  const user = await me();
+  if (!user) return fail("forbidden");
+  const a = await getAdhoc(Number(input.adhocId));
+  const note = clip(input.note, 500);
+  const reason = clip(input.reason, 120);
+  if (!a || a.archivedAt || a.personId !== user.id) return fail("forbidden");
+  if (!ISO_DAY.test(input.day) || !ISO_DAY.test(input.toDay) || input.toDay === input.day || !adhocOn(a, input.day)) return fail("invalid");
+  if (!isWorkday(input.toDay)) return fail("weekend");
+  if (note.length < 5 || !reason) return fail("reason");
+  if (await locked(user.id, input.day)) return fail("locked");
+  const m = await moveOne(a, input.day, input.toDay, user.id);
+  await insertMove({ personId: user.id, key: m.key, fromDay: input.day, toDay: input.toDay, reason, note, createdBy: user.id });
+  await audit(user.id, "tk_adhoc", String(a.id), "update", { day: input.day }, { day: input.toDay, reason, note });
+  return done();
+}
+
+// ---------- plan / check-out ----------
+export async function planDay(input: { day: string; on: boolean }): Promise<Result> {
+  const user = await me();
+  if (!user || !ISO_DAY.test(input.day)) return fail("forbidden");
+  if (await locked(user.id, input.day)) return fail("locked");
+  await saveDay(user.id, input.day, { plannedAt: input.on ? new Date().toISOString() : null });
+  await audit(user.id, "tk_days", `${user.id}|${input.day}`, "update", null, { planned: input.on });
+  return done();
+}
+
+export async function checkOut(input: { day: string }): Promise<Result> {
+  const user = await me();
+  if (!user || !ISO_DAY.test(input.day)) return fail("forbidden");
+  if (await locked(user.id, input.day)) return fail("locked");
+  const d = await getData();
+  const { list } = await serverDay(d, user.id, input.day);
+  const left = list.filter((t) => t.status !== "done");
+  const to = nextWorkday(input.day);
+  const moved: DayState["moved"] = [];
+  // Standard tasks cannot move: unfinished ones stay on the day as not done.
+  for (const t of left.filter((x) => x.adhocId !== null)) {
+    const a = await getAdhoc(t.adhocId!);
+    if (!a) continue;
+    const m = await moveOne(a, input.day, to, user.id);
+    moved.push(m);
+    await insertMove({ personId: user.id, key: m.key, fromDay: input.day, toDay: to, reason: "check-out", note: null, createdBy: user.id });
+  }
+  const s = summarize(list);
+  await saveDay(user.id, input.day, { checkedOutAt: new Date().toISOString(), leftCount: left.length, moved, plannedAt: (await getDay(user.id, input.day))?.plannedAt ?? new Date().toISOString() });
+  await audit(user.id, "tk_days", `${user.id}|${input.day}`, "update", null, { checkout: true, left: left.length, moved: moved.length, earned: s.earned, plan: s.plan });
+  return done();
+}
+
+export async function reopenDay(input: { day: string }): Promise<Result> {
+  const user = await me();
+  if (!user || !ISO_DAY.test(input.day)) return fail("forbidden");
+  const ds = await getDay(user.id, input.day);
+  if (!ds?.checkedOutAt) return done();
+  for (const m of ds.moved) {
+    if (m.restore) await updateAdhoc(m.adhocId, m.restore);
+    else {
+      // A repeating task: drop the copy made for the next day, put the occurrence back.
+      await updateAdhoc(m.adhocId, { archivedAt: new Date().toISOString() });
+      const base = await getAdhoc(Number(m.key.slice(1).split("@")[0]));
+      if (base) await updateAdhoc(base.id, { skipDays: base.skipDays.filter((x) => x !== input.day) });
+    }
+  }
+  await undoMoves(user.id, input.day, ds.moved.map((m) => m.key));
+  await saveDay(user.id, input.day, { checkedOutAt: null, leftCount: null, moved: [] });
+  await audit(user.id, "tk_days", `${user.id}|${input.day}`, "update", { checkout: true }, { checkout: false, restored: ds.moved.length });
+  return done();
+}
+
+// ---------- leader: take back an assigned task ----------
+export async function recallTask(input: { adhocId: number }): Promise<Result> {
+  const user = await me();
+  if (!user) return fail("forbidden");
+  const a = await getAdhoc(Number(input.adhocId));
+  if (!a || a.archivedAt || a.source !== "assigned" || a.assignedBy !== user.id) return fail("forbidden");
+  const at = new Date().toISOString();
+  await updateAdhoc(a.id, { archivedAt: at });
+  await audit(user.id, "tk_adhoc", String(a.id), "archive", { to: a.personId, name: a.name }, { recalled: at });
+  return done();
+}
