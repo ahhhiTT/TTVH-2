@@ -36,6 +36,7 @@ export interface Bundle {
   personName: string;
   readOnly: boolean;
   view: "me" | "team";
+  teamAllowed: boolean;
   day: string;
   today: string; // server clock, Vietnam time (the browser keeps it ticking)
   now: number;

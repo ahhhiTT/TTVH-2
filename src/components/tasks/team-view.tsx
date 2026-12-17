@@ -14,6 +14,8 @@ export function TeamView(p: {
   team: TeamRow[];
   assigned: AssignedRow[];
   settings: Settings;
+  // Staff: team totals and the progress board only, read-only.
+  limited?: boolean;
   onOpen: (personId: string) => void;
   onRecall: (adhocId: number) => void;
   onNew: () => void;
@@ -45,7 +47,9 @@ export function TeamView(p: {
 
   return (
     <div className="grid gap-4">
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+      {p.limited && <p className="rounded-xl bg-panel px-4 py-2.5 text-[13px] text-body">{t.teamReadOnly}</p>}
+      <div className={cx("grid gap-4", !p.limited && "lg:grid-cols-[minmax(0,1fr)_320px]")}>
+        {!p.limited && (
         <section className="enter rounded-2xl border border-hairline-strong bg-canvas p-4 md:p-5">
           <h3 className="mb-3 text-base font-semibold text-ink">
             {t.attention} <span className="tabular text-[13px] font-normal text-muted">{dmy(p.day)}</span>
@@ -70,6 +74,7 @@ export function TeamView(p: {
             <p className="text-[13px] text-body">{t.attentionNone}</p>
           )}
         </section>
+        )}
         <section className="enter rounded-2xl border border-hairline-strong bg-canvas p-4 md:p-5">
           <h3 className="mb-2 text-base font-semibold text-ink">{t.teamTable}</h3>
           <div className="tabular text-[28px] font-semibold tracking-[-0.8px] text-ink">
@@ -83,9 +88,11 @@ export function TeamView(p: {
             {t.teamDone}: <b className="text-ink">{total.done}/{total.n}</b>
           </div>
           <Bar value={total.n ? total.done / total.n : 0} label={t.teamDone} />
-          <button className={cx("mt-4 flex w-full", btn("primary"))} onClick={p.onNew}>
-            {t.newTask}
-          </button>
+          {!p.limited && (
+            <button className={cx("mt-4 flex w-full", btn("primary"))} onClick={p.onNew}>
+              {t.newTask}
+            </button>
+          )}
         </section>
       </div>
 
@@ -96,7 +103,7 @@ export function TeamView(p: {
           <ul className="grid gap-2.5">
             {working.map((r) => (
               <li key={r.id}>
-                <button onClick={() => p.onOpen(r.id)} className="grid w-full grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-1 py-0.5 text-left hover:bg-panel">
+                <button disabled={p.limited} onClick={() => p.onOpen(r.id)} className="grid w-full grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-1 py-0.5 text-left enabled:hover:bg-panel disabled:cursor-default">
                   <span className="truncate text-[13px] font-medium text-ink">{r.name}</span>
                   <span className="relative h-3 overflow-hidden rounded-full bg-surface-strong" title={`${pts(r.earned)}/${pts(r.plan)} P`}>
                     <span className="absolute inset-y-0 left-0 rounded-full bg-[var(--accent-blue)] opacity-25" style={{ width: `${(r.plan / scale) * 100}%` }} />
@@ -121,6 +128,8 @@ export function TeamView(p: {
         )}
       </section>
 
+      {!p.limited && (
+      <>
       <section className="enter overflow-hidden rounded-2xl border border-hairline-strong bg-canvas">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-4 py-3.5 md:px-5">
           <div className="min-w-0">
@@ -240,6 +249,8 @@ export function TeamView(p: {
         </div>
       </section>
 
+      </>
+      )}
     </div>
   );
 }

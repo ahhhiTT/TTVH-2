@@ -39,7 +39,11 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
   const personId = leader && pParam && vis.has(pParam) ? pParam : user.id;
   // A leader with no store of their own lands on the team view.
   const vParam = one(sp.v);
-  const view = leader && (vParam === "team" || (!vParam && !pParam && !d.activeAssignments(day).some((a) => a.userId === user.id && a.isPrimary))) ? "team" : "me";
+  // Staff may open the team view too (Director 17/12/2026): progress board only, read-only.
+  const view =
+    (leader && (vParam === "team" || (!vParam && !pParam && !d.activeAssignments(day).some((a) => a.userId === user.id && a.isPrimary)))) || (!leader && vParam === "team")
+      ? "team"
+      : "me";
 
   // The month of the day (heat map), the week around it (week view)
   const monthStart = `${day.slice(0, 8)}01`;
@@ -58,9 +62,12 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
   let team: TeamRow[] | null = null;
   let assigned: AssignedRow[] | null = null;
   if (view === "team") {
-    const ids = internalVisible.map((u) => u.id);
+    // Staff see the Growth team: everyone with a primary store that day, plus their own team.
+    const pic = new Set(d.activeAssignments(day).filter((a) => a.isPrimary).map((a) => a.userId));
+    const members = leader ? internalVisible : d.listUsers().filter((u) => !u.archivedAt && INTERNAL.has(u.role) && (pic.has(u.id) || (!!user.teamId && u.teamId === user.teamId) || u.id === user.id));
+    const ids = members.map((u) => u.id);
     const ts = await loadState(ids, day, day);
-    team = internalVisible
+    team = members
       .map((u) => {
         const state = personState(d, cfg, ts, u.id, day);
         const list = buildDay({ day, today, now: minute, settings: cfg.settings, templates: cfg.templates, state });
@@ -75,15 +82,16 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
           n: s.n,
           done: s.done,
           late: s.late,
-          waiting: s.waiting,
-          load: s.load,
-          planned: !!ds?.plannedAt,
-          checkedOut: !!ds?.checkedOutAt,
-          left: ds?.leftCount ?? null,
+          // Fields only the leader view shows stay empty for staff.
+          waiting: leader ? s.waiting : 0,
+          load: leader ? s.load : 0,
+          planned: leader ? !!ds?.plannedAt : false,
+          checkedOut: leader ? !!ds?.checkedOutAt : false,
+          left: leader ? (ds?.leftCount ?? null) : null,
         };
       })
       .sort((a, b) => b.late - a.late || a.name.localeCompare(b.name));
-    const given = await loadAssignedBy(user.id, addDays(today, -14));
+    const given = leader ? await loadAssignedBy(user.id, addDays(today, -14)) : [];
     const gs = await loadState([...new Set(given.map((a) => a.personId))], addDays(today, -14), addDays(today, 60));
     assigned = given.map((a) => ({
       adhocId: a.id,
@@ -120,6 +128,7 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
     personName: allNames.get(personId) ?? personId,
     readOnly: personId !== user.id,
     view,
+    teamAllowed: true,
     day,
     today,
     now: minute,

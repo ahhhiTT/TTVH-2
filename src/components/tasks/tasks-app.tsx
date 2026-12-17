@@ -72,7 +72,7 @@ export function TasksApp({ bundle, t }: { bundle: Bundle; t: T }) {
   const toast = (text: string) => setToastMsg({ text, id: Date.now() });
   const go = (params: Record<string, string | null>) => {
     const q = new URLSearchParams();
-    const base: Record<string, string | null> = { d: day, p: data.personId === data.meId ? null : data.personId, v: data.leader ? data.view : null, ...params };
+    const base: Record<string, string | null> = { d: day, p: data.personId === data.meId ? null : data.personId, v: data.leader || data.view === "team" ? data.view : null, ...params };
     for (const [k, v] of Object.entries(base)) if (v) q.set(k, v);
     router.push(`/tasks${q.size ? `?${q}` : ""}`);
   };
@@ -303,7 +303,7 @@ export function TasksApp({ bundle, t }: { bundle: Bundle; t: T }) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {data.leader && (
+          {(data.leader || data.teamAllowed) && (
             <div className="flex rounded-full border border-hairline-strong p-0.5" role="tablist">
               {(["me", "team"] as const).map((v) => (
                 <button
@@ -344,6 +344,7 @@ export function TasksApp({ bundle, t }: { bundle: Bundle; t: T }) {
           day={day}
           today={today}
           team={data.team}
+          limited={!data.leader}
           assigned={data.assigned ?? []}
           settings={data.settings}
           onOpen={(id) => go({ v: "me", p: id === data.meId ? null : id })}

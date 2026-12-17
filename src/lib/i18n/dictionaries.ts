@@ -946,6 +946,7 @@ const vi = {
     trayEmpty: "Chưa có task cần xếp giờ. Task tạo mà không đặt giờ và task được giao sẽ hiện ở đây.",
     assignedFilter: "Lọc",
     filterAll: "Tất cả",
+    teamReadOnly: "Tiến độ của team hôm nay, chỉ để xem. Mỗi người tự cập nhật task của mình.",
     assignedOpen: "Chưa xong",
     errors: {
       forbidden: "Bạn không có quyền làm việc này.",
@@ -1988,6 +1989,7 @@ const en: Dictionary = {
     trayEmpty: "Nothing to schedule. Tasks created without a time and tasks given to you show here.",
     assignedFilter: "Filter",
     filterAll: "All",
+    teamReadOnly: "Team progress today, view only. Each person updates their own tasks.",
     assignedOpen: "Not done",
     errors: {
       forbidden: "You are not allowed to do this.",
