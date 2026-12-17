@@ -1,0 +1,245 @@
+import "server-only";
+
+// Lark notifications for the task module (approved by the Director 17/12/2026):
+// - assign:   right after a leader gives someone a task
+// - plan:     9:00, people who have not locked today's plan
+// - hour:     minute 50 of each working hour, tasks of that hour not done yet
+// - checkout: 17:15, people who have not checked out
+// - summary:  17:45, team summary to each leader (people they can see)
+// Scheduled kinds run only on working days and only send when there is something to say.
+
+import { getData, type Data } from "../data/dataset";
+import type { User } from "../data/types";
+import { dictionaries } from "../i18n/dictionaries";
+import { botConfigured, card, plain, sendCard, type SendResult } from "../lark-bot";
+import { isLeader, visibleUserIds } from "../rbac";
+import { buildDay, roundPt, summarize } from "./engine";
+import { INTERNAL, personState } from "./load";
+import { loadConfig, loadState } from "./store";
+import { dmy, hm, isWorkday, nextWorkday, parseDay, vnNow } from "./time";
+import type { Adhoc, AnyLevel, TaskItem } from "./types";
+
+export type Slot = "plan" | "hour" | "checkout" | "summary";
+export const SLOTS: Slot[] = ["plan", "hour", "checkout", "summary"];
+
+const N = dictionaries.vi.tasksNotify;
+const A = dictionaries.vi.tasksAdmin;
+const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ""));
+const pt = (x: number) => String(roundPt(x)).replace(".", ",");
+const dayLabel = (day: string) => `${N.weekdays[parseDay(day).getDay()]}, ${dmy(day).slice(0, 5)}`;
+const levelLabel = (l: AnyLevel) => (l === "LARK" ? A.lark : fill(A.levelName, { n: l.slice(1) }));
+const bullets = (lines: string[]) => lines.map((l) => `• ${l}`).join("\n");
+
+export function siteUrl() {
+  if (process.env.SITE_URL) return process.env.SITE_URL.replace(/\/$/, "");
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  return "http://localhost:3000";
+}
+const tasksUrl = (q = "") => `${siteUrl()}/tasks${q}`;
+
+export const emailOf = (u: User) => u.email?.trim() || u.personalEmail?.trim() || null;
+
+function storeName(d: Data, id: string | null) {
+  if (!id) return N.noStore;
+  return plain(d.getStore(id)?.name ?? N.noStore);
+}
+
+type Outcome = { sent: number; skipped: number; failed: number; errors: string[] };
+const outcome = (): Outcome => ({ sent: 0, skipped: 0, failed: 0, errors: [] });
+async function deliver(o: Outcome, user: User, c: ReturnType<typeof card>) {
+  const email = emailOf(user);
+  if (!email) {
+    o.skipped++;
+    return;
+  }
+  const r: SendResult = await sendCard(email, c);
+  if (r.ok) o.sent++;
+  else {
+    o.failed++;
+    if (!o.errors.includes(r.error)) o.errors.push(r.error);
+  }
+}
+
+// ---------- assign ----------
+
+export function assignCard(d: Data, assigner: User, tasks: Adhoc[], test = false) {
+  const first = tasks[0];
+  const who = plain(assigner.name);
+  const name = plain(first.name);
+  const slot = (a: Adhoc) => (a.start === null ? N.selfSchedule : a.end !== null ? `${hm(a.start)}–${hm(a.end)}` : hm(a.start));
+  const lines: string[] = [];
+  let intro: string;
+  if (tasks.length === 1) {
+    intro = fill(N.assignIntro, { who, name });
+    lines.push(`${N.store}: ${storeName(d, first.storeId)}`, `${N.day}: ${dmy(first.day)}`, `${N.slot}: ${slot(first)}`);
+    lines.push(`${N.level}: ${levelLabel(first.level)}`);
+    if (first.goal) lines.push(`${N.goal}: ${plain(first.goal)}`);
+  } else {
+    intro = fill(N.assignIntroMany, { who, n: tasks.length, name });
+    for (const a of tasks) lines.push(`${storeName(d, a.storeId)} · ${dmy(a.day)} · ${slot(a)}`);
+    lines.push(`${N.level}: ${levelLabel(first.level)}`);
+    if (first.goal) lines.push(`${N.goal}: ${plain(first.goal)}`);
+  }
+  const waiting = tasks.some((a) => a.start === null);
+  return card({
+    color: "blue",
+    title: (test ? N.testTag : "") + (tasks.length === 1 ? N.assignTitle : fill(N.assignTitleMany, { n: tasks.length })),
+    body: `${intro}\n${bullets(lines)}\n\n${waiting ? N.assignWaiting : N.assignInList}`,
+    button: { text: N.assignButton, url: tasksUrl(first.day !== vnNow().day ? `?d=${first.day}` : "") },
+  });
+}
+
+// Called after createTasks: one message per receiver, grouping the tasks they got.
+export async function notifyAssigned(assignerId: string, made: Adhoc[]) {
+  if (!botConfigured()) return;
+  const given = made.filter((a) => a.source === "assigned");
+  if (!given.length) return;
+  const d = await getData();
+  const assigner = d.getUser(assignerId);
+  if (!assigner) return;
+  const o = outcome();
+  for (const personId of new Set(given.map((a) => a.personId))) {
+    const user = d.getUser(personId);
+    if (!user || user.archivedAt) continue;
+    await deliver(o, user, assignCard(d, assigner, given.filter((a) => a.personId === personId)));
+  }
+  if (o.failed) console.error("[tasks-notify] assign", o);
+}
+
+// ---------- scheduled kinds ----------
+
+type Person = { user: User; list: TaskItem[]; planned: boolean; out: boolean };
+
+async function loadPeople(d: Data, day: string, now: number, only?: string) {
+  const cfg = await loadConfig();
+  const users = d.listUsers().filter((u) => !u.archivedAt && INTERNAL.has(u.role) && (!only || u.id === only));
+  const st = await loadState(
+    users.map((u) => u.id),
+    day,
+    day,
+  );
+  const people: Person[] = users.map((user) => {
+    const state = personState(d, cfg, st, user.id, day);
+    const ds = state.days.find((x) => x.day === day);
+    return {
+      user,
+      list: buildDay({ day, today: day, now, settings: cfg.settings, templates: cfg.templates, state }),
+      planned: !!ds?.plannedAt,
+      out: !!ds?.checkedOutAt,
+    };
+  });
+  return { cfg, people, st };
+}
+
+function planCard(p: Person, day: string, target: number, warn: number, test: boolean) {
+  const s = summarize(p.list);
+  const lines = [fill(N.planWaiting, { n: s.waiting })];
+  const carried = p.list.filter((x) => x.movedFrom).length;
+  if (carried) lines.push(fill(N.planCarried, { n: carried }));
+  return card({
+    color: "orange",
+    title: (test ? N.testTag : "") + N.planTitle,
+    body: `${fill(N.planIntro, { day: dayLabel(day), n: s.n, plan: pt(s.plan), target })}\n${bullets(lines)}\n\n${s.plan > warn ? `${fill(N.planOver, { warn })}\n` : ""}${N.planAsk}`,
+    button: { text: N.planButton, url: tasksUrl() },
+  });
+}
+
+function hourCard(d: Data, items: TaskItem[], hour: number, test: boolean) {
+  const max = 8;
+  const lines = items.slice(0, max).map((x) => `${hm(x.start!)}–${hm(x.start! + x.dur)} · ${plain(x.name)} · ${storeName(d, x.storeId)} · ${pt(x.pts)} P`);
+  if (items.length > max) lines.push(fill(N.hourMore, { n: items.length - max }));
+  return card({
+    color: "orange",
+    title: (test ? N.testTag : "") + fill(N.hourTitle, { n: items.length, from: hm(hour * 60), to: hm(hour * 60 + 60) }),
+    body: `${N.hourIntro}\n${bullets(lines)}\n\n${N.hourAsk}`,
+    button: { text: N.hourButton, url: tasksUrl() },
+  });
+}
+
+function outCard(p: Person, day: string, target: number, test: boolean) {
+  const s = summarize(p.list);
+  const open = p.list.filter((x) => x.status !== "done");
+  const fixed = open.filter((x) => x.src === "std").length;
+  const adhoc = open.length - fixed;
+  const lines: string[] = [];
+  if (fixed) lines.push(fill(N.outFixed, { n: fixed }));
+  if (adhoc) lines.push(fill(N.outAdhoc, { n: adhoc, day: dayLabel(nextWorkday(day)) }));
+  return card({
+    color: "yellow",
+    title: (test ? N.testTag : "") + N.outTitle,
+    body: `${fill(N.outIntro, { done: s.done, n: s.n, earned: pt(s.earned), target })}${lines.length ? `\n${bullets(lines)}` : ""}\n\n${N.outAsk}`,
+    button: { text: N.outButton, url: tasksUrl() },
+  });
+}
+
+function summaryCard(d: Data, leader: User, people: Person[], day: string, target: number, test: boolean) {
+  const vis = visibleUserIds(d, leader);
+  const team = people.filter((p) => vis.has(p.user.id) && p.list.length > 0);
+  const sums = team.map((p) => ({ p, s: summarize(p.list) }));
+  const tot = sums.reduce((a, { s }) => ({ earned: a.earned + s.earned, plan: a.plan + s.plan, done: a.done + s.done, n: a.n + s.n }), { earned: 0, plan: 0, done: 0, n: 0 });
+  const list = (names: string[], cap = 6) => (names.length > cap ? `${names.slice(0, cap).join(", ")} ${fill(N.sumMore, { n: names.length - cap })}` : names.join(", "));
+  const below = sums.filter(({ s }) => s.earned < target).sort((a, b) => a.s.earned - b.s.earned);
+  const late = sums.filter(({ s }) => s.late > 0).sort((a, b) => b.s.late - a.s.late);
+  const open = team.filter((p) => !p.planned || !p.out);
+  const lines = [fill(N.sumHit, { target, n: sums.length - below.length })];
+  if (below.length) lines.push(fill(N.sumBelow, { list: list(below.map(({ p, s }) => `${plain(p.user.name)} ${pt(s.earned)}/${target} P`)) }));
+  if (late.length) lines.push(fill(N.sumLate, { list: list(late.map(({ p, s }) => `${plain(p.user.name)} (${fill(N.sumLateCount, { n: s.late })})`)) }));
+  if (open.length) lines.push(fill(N.sumOpen, { list: list(open.map((p) => plain(p.user.name)), 8) }));
+  const given = people.flatMap((p) => p.list.filter((x) => x.assignedBy === leader.id));
+  if (given.length) lines.push(fill(N.sumAssigned, { done: given.filter((x) => x.status === "done").length, n: given.length, late: given.filter((x) => x.late).length }));
+  return {
+    size: team.length,
+    card: card({
+      color: "green",
+      title: (test ? N.testTag : "") + fill(N.sumTitle, { day: dayLabel(day) }),
+      body: `${fill(N.sumTeam, { earned: pt(tot.earned), plan: pt(tot.plan), done: tot.done, n: tot.n, out: team.filter((p) => p.out).length, people: team.length })}\n${bullets(lines)}`,
+      button: { text: N.sumButton, url: tasksUrl("?v=team") },
+    }),
+  };
+}
+
+// Runs one scheduled kind for everyone (cron), or for one person ignoring the send
+// conditions (test button). `hour` defaults to the current Vietnam hour.
+export async function runSlot(slot: Slot, opts: { only?: string; test?: boolean; hour?: number } = {}) {
+  const o = outcome();
+  const { day, minute } = vnNow();
+  if (!opts.test && !isWorkday(day)) return { ...o, note: "not a working day" };
+  const d = await getData();
+  const { cfg, people } = await loadPeople(d, day, minute, slot === "summary" ? undefined : opts.only);
+  const { target, warn } = cfg.settings;
+  const test = !!opts.test;
+
+  if (slot === "summary") {
+    const leaders = d.listUsers().filter((u) => !u.archivedAt && isLeader(u.role) && (!opts.only || u.id === opts.only));
+    for (const leader of leaders) {
+      const r = summaryCard(d, leader, people, day, target, test);
+      if (!r.size && !test) o.skipped++;
+      else await deliver(o, leader, r.card);
+    }
+    return o;
+  }
+
+  const hour = opts.hour ?? Math.floor(minute / 60);
+  for (const p of people) {
+    if (!p.list.length && !test) continue;
+    if (slot === "plan") {
+      if (p.planned && !test) o.skipped++;
+      else await deliver(o, p.user, planCard(p, day, target, warn, test));
+    } else if (slot === "checkout") {
+      if (p.out && !test) o.skipped++;
+      else await deliver(o, p.user, outCard(p, day, target, test));
+    } else {
+      const open = (h: number) => p.list.filter((x) => x.start !== null && x.start >= h * 60 && x.start < h * 60 + 60 && x.status !== "done");
+      let h = hour;
+      // A test outside working hours shows the first hour that still has open tasks.
+      if (test && !open(h).length) {
+        const starts = p.list.filter((x) => x.start !== null && x.status !== "done").map((x) => x.start!);
+        if (starts.length) h = Math.floor(Math.min(...starts) / 60);
+      }
+      const items = open(h);
+      if (!items.length && !test) o.skipped++;
+      else await deliver(o, p.user, hourCard(d, items, h, test));
+    }
+  }
+  return o;
+}

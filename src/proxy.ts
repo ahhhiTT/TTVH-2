@@ -5,6 +5,8 @@ import { NextResponse, type NextRequest } from "next/server";
 export function proxy(request: NextRequest) {
   const password = process.env.DEMO_PASSWORD;
   if (!password) return NextResponse.next();
+  // The task notification schedule has its own secret (TASKS_CRON_SECRET).
+  if (request.nextUrl.pathname === "/api/tasks/notify") return NextResponse.next();
 
   const header = request.headers.get("authorization") ?? "";
   if (header.startsWith("Basic ")) {

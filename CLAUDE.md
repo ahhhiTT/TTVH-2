@@ -49,6 +49,10 @@ running Planning, Execution (checklist, SLA) and Report, plus career path / L&D.
   calendar sync are TBD. Catalogue is edited on `/settings/tasks`.
   New tasks: store "all" (`ALL_STORES`) makes one task per Growth PIC store of each receiver; an
   assigner may set a time slot or leave it to the receiver. Leaders with no store open on the team view.
+  Lark notifications (Director 17/12/2026, `src/lib/tasks/notify.ts`, bot in `src/lib/lark-bot.ts`):
+  on assign; 9:00 plan; minute 50 of each working hour; 17:15 check-out; 17:45 leader summary.
+  Scheduled ones are POSTs from Supabase pg_cron to `/api/tasks/notify?slot=` with
+  `TASKS_CRON_SECRET` (`scripts/tasks/notify_cron.sql`); test buttons on `/settings/tasks?tab=notify`.
   Without Supabase the module runs on an in-memory store labelled as sample.
 - `/metrics`: metric dictionary for the weekly report (internal roles only), generated into
   `src/lib/metric-dictionary.ts` by `scripts/metrics/build_dictionary.py` from the Director's

@@ -10,8 +10,12 @@ import { supabase, writesEnabled } from "../db/supabase";
 import { canOpen } from "../rbac";
 import { getCurrentUser } from "../session";
 import { DEFAULT_SETTINGS, DEFAULT_SUGGESTIONS, DEFAULT_TEMPLATES } from "./catalog";
+import { dictionaries } from "../i18n/dictionaries";
+import { botConfigured, sendCard } from "../lark-bot";
+import { assignCard, emailOf, runSlot, SLOTS, type Slot } from "./notify";
 import { audit, loadConfig } from "./store";
-import type { Level, LevelCode, Settings } from "./types";
+import { vnNow } from "./time";
+import type { Adhoc, Level, LevelCode, Settings } from "./types";
 
 const LEVELS = ["C1", "C2", "C3", "C4", "C5", "C6"];
 const back = (tab: string, q: string) => `/settings/tasks?tab=${tab}&${q}`;
@@ -136,4 +140,47 @@ export async function saveFactors(formData: FormData) {
     await audit(user.id, "tk_store_factors", "batch", "update", null, changes);
   }
   done("factors");
+}
+
+// "Send a test to yourself" buttons on the Lark notifications tab. Needs no database
+// write, so it also works before the catalogue is loaded.
+export async function testNotify(formData: FormData) {
+  const user = await getCurrentUser();
+  if (!user || !canOpen(user, "settings")) redirect("/login");
+  const kind = String(formData.get("kind") ?? "");
+  const to = (q: string) => redirect(`/settings/tasks?tab=notify&${q}`);
+  if (!botConfigured()) to("nerr=noapp");
+  const email = emailOf(user);
+  if (!email) to("nerr=noemail");
+  let r: { sent: number; errors: string[] };
+  if (kind === "assign") {
+    const d = await getData();
+    const { day } = vnNow();
+    const sample: Adhoc = {
+      id: 0,
+      personId: user.id,
+      day,
+      name: dictionaries.vi.tasksNotify.testTaskName,
+      storeId: null,
+      group: "Công ty",
+      level: "C3",
+      applyH: false,
+      start: 600,
+      end: null,
+      repeat: "none",
+      skipDays: [],
+      source: "assigned",
+      assignedBy: user.id,
+      movedFrom: null,
+      goal: null,
+      createdBy: user.id,
+      archivedAt: null,
+    };
+    const res = await sendCard(email!, assignCard(d, user, [sample], true));
+    r = { sent: res.ok ? 1 : 0, errors: res.ok ? [] : [res.error] };
+  } else if ((SLOTS as string[]).includes(kind)) {
+    r = await runSlot(kind as Slot, { only: user.id, test: true });
+  } else to("nerr=kind");
+  if (r!.sent > 0) to("nok=1");
+  to(`nerr=send&code=${encodeURIComponent(r!.errors[0] ?? "")}`);
 }

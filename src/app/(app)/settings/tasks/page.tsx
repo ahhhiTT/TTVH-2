@@ -6,7 +6,9 @@ import { getData } from "@/lib/data/dataset";
 import { writesEnabled } from "@/lib/db/supabase";
 import { canOpen } from "@/lib/rbac";
 import { getI18n, requireUser } from "@/lib/session";
-import { loadDefaults, saveFactors, saveSettings, saveTemplates } from "@/lib/tasks/admin-actions";
+import { botConfigured } from "@/lib/lark-bot";
+import { loadDefaults, saveFactors, saveSettings, saveTemplates, testNotify } from "@/lib/tasks/admin-actions";
+import { emailOf } from "@/lib/tasks/notify";
 import { loadConfig } from "@/lib/tasks/store";
 import { hm } from "@/lib/tasks/time";
 
@@ -20,7 +22,9 @@ export default async function TaskCatalogPage({ searchParams }: { searchParams: 
   if (!canOpen(user, "settings")) notFound();
   const [sp, d, { t }, cfg] = await Promise.all([searchParams, getData(), getI18n(), loadConfig()]);
   const A = t.tasksAdmin;
-  const tab = one(sp.tab) === "settings" ? "settings" : one(sp.tab) === "factors" ? "factors" : "templates";
+  const tabs = ["templates", "settings", "factors", "notify"] as const;
+  const tab = tabs.find((k) => k === one(sp.tab)) ?? "templates";
+  const N = t.tasksNotify;
   const err = one(sp.err);
   const canWrite = writesEnabled() && !cfg.setupNeeded;
   const groups = [...new Set(cfg.templates.map((x) => x.group))];
@@ -40,7 +44,7 @@ export default async function TaskCatalogPage({ searchParams }: { searchParams: 
         {one(sp.ok) && <Notice>{A.saved}</Notice>}
       </div>
       <div className="mb-5 flex flex-wrap gap-2" role="tablist">
-        {(["templates", "settings", "factors"] as const).map((k) => (
+        {tabs.map((k) => (
           <Link
             key={k}
             role="tab"
@@ -251,6 +255,49 @@ export default async function TaskCatalogPage({ searchParams }: { searchParams: 
               </button>
             </div>
           </form>
+        </Card>
+      )}
+      {tab === "notify" && (
+        <Card title={N.tab}>
+          <div className="grid gap-5">
+            <p className="max-w-3xl text-[13px] text-body">{N.intro}</p>
+            {one(sp.nok) && <Notice>{N.testOk}</Notice>}
+            {one(sp.nerr) && (
+              <Notice tone="warning">
+                {one(sp.nerr) === "noapp" ? N.testNoApp : one(sp.nerr) === "noemail" ? N.testNoEmail : N.testFail.replace("{code}", one(sp.code) || "?")}
+              </Notice>
+            )}
+            <dl className="grid max-w-2xl gap-2 text-[13px]">
+              {[
+                [N.statusApp, botConfigured()],
+                [N.statusSecret, Boolean(process.env.TASKS_CRON_SECRET)],
+              ].map(([label, ok]) => (
+                <div key={String(label)} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-panel px-3 py-2">
+                  <dt className="text-ink">{label}</dt>
+                  <dd className={cx("inline-flex items-center gap-1.5 font-semibold", ok ? "text-success" : "text-warning")}>
+                    <span aria-hidden className={cx("inline-block size-2", ok ? "rounded-full bg-success" : "rotate-45 bg-warning")} />
+                    {ok ? N.set : N.notSet}
+                  </dd>
+                </div>
+              ))}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-panel px-3 py-2">
+                <dt className="text-ink">{N.statusEmail}</dt>
+                <dd className="font-semibold text-ink">{emailOf(user) ?? N.notSet}</dd>
+              </div>
+            </dl>
+            <div>
+              <h3 className="text-sm font-semibold text-ink">{N.testTitle}</h3>
+              <p className="mt-1 mb-3 text-xs text-body">{N.testHint}</p>
+              <form action={testNotify} className="flex flex-wrap gap-2">
+                {(["assign", "plan", "hour", "checkout", "summary"] as const).map((k) => (
+                  <button key={k} name="kind" value={k} className={buttonSecondary}>
+                    {N.kinds[k]}
+                  </button>
+                ))}
+              </form>
+            </div>
+            <p className="text-xs text-body">{N.cronHelp}</p>
+          </div>
         </Card>
       )}
       <div className="mt-6">
