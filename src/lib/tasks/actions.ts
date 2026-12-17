@@ -4,11 +4,13 @@
 // they may touch; the browser's copy of the day is never trusted.
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { getData } from "../data/dataset";
 import { getCurrentUser } from "../session";
 import { AD_HOC_GROUPS, ALL_STORES, GROUP_COMPANY } from "./catalog";
 import { adhocOn, levelFromMinutes, levelMinutes, summarize } from "./engine";
 import { assignable, INTERNAL, serverDay, storesFor } from "./load";
+import { notifyAssigned } from "./notify";
 import { audit, getAdhoc, getDay, insertAdhoc, loadConfig, insertMove, saveDay, saveMarks, undoMoves, updateAdhoc } from "./store";
 import { ISO_DAY, isWorkday, lateLabel, nextWorkday } from "./time";
 import type { Adhoc, AnyLevel, DayState, TaskStatus } from "./types";
@@ -154,6 +156,8 @@ export async function createTasks(tasks: NewTask[]): Promise<Result & { count?: 
   try {
     const made = await insertAdhoc(rows);
     for (const a of made.filter((x) => x.source === "assigned")) await audit(user.id, "tk_adhoc", String(a.id), "create", null, { to: a.personId, name: a.name, day: a.day, level: a.level, start: a.start });
+    // Lark message to each receiver, after the response is sent.
+    if (made.some((x) => x.source === "assigned")) after(() => notifyAssigned(user.id, made));
     revalidatePath("/tasks");
     return { ok: true, count: made.length };
   } catch (e) {
