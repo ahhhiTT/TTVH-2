@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { DAY_END, DAY_START, HOUR_SLOTS, slotOf } from "@/lib/tasks/catalog";
+import { DAY_END, DAY_START } from "@/lib/tasks/catalog";
 import { roundPt } from "@/lib/tasks/engine";
 import { dm, hm, lateLabel } from "@/lib/tasks/time";
 import type { StoreRef, TaskItem, TaskStatus } from "@/lib/tasks/types";
@@ -107,10 +107,10 @@ export function TaskList(p: Props) {
         return LEVEL_LABEL[x.level];
       case "source":
         return x.src === "self" || x.src === "paste" || (x.src === "moved" && x.own) ? t.sourceOwn : t.sourceGiven;
+      // Grouped by deadline (end rounded up to the hour); a merged row goes by its earliest.
       case "time": {
-        if (x.start === null) return t.timeNone;
-        const i = slotOf(x.start);
-        return i < 0 ? t.timeAfter : `${hm(HOUR_SLOTS[i][0])}–${hm(HOUR_SLOTS[i][1])}`;
+        const dues = r.items.map((i) => i.due).filter((v): v is number => v !== null);
+        return dues.length ? fill(t.dueAt, { t: hm(Math.min(...dues)) }) : t.timeNone;
       }
     }
   };
@@ -120,7 +120,8 @@ export function TaskList(p: Props) {
   const order = useMemo(() => {
     const m = new Map<string, number>();
     const all = toRows(p.list, !dims.includes("store"));
-    const sorted = dims.includes("time") ? [...all].sort((a, b) => (a.head.start ?? 1e5) - (b.head.start ?? 1e5)) : all;
+    const dueMin = (r: Row) => Math.min(1e5, ...r.items.map((i) => i.due ?? 1e5));
+    const sorted = dims.includes("time") ? [...all].sort((a, b) => dueMin(a) - dueMin(b)) : all;
     for (const d of DIMS) sorted.forEach((r) => {
       const k = `${d}|${dimValue(d, r)}`;
       if (!m.has(k)) m.set(k, m.size);
@@ -174,7 +175,7 @@ export function TaskList(p: Props) {
     const keys = r.items.map((i) => i.key);
     const isDone = r.status === "done";
     const st = x.storeId ? storeOf.get(x.storeId) : undefined;
-    const lateEnd = Math.min(...r.items.filter((i) => i.late).map((i) => i.end ?? 0));
+    const lateEnd = Math.min(...r.items.filter((i) => i.late).map((i) => i.due ?? 0));
     const reason = r.items.find((i) => i.lateReason)?.lateReason;
     const src =
       x.src === "assigned"

@@ -117,8 +117,7 @@ export const AD_HOC_GROUPS = ["Execution", "Report", "Research", GROUP_MEETING, 
 // New task "store" value meaning one task per store the receiver is Growth PIC of on that day.
 export const ALL_STORES = "__all";
 
-// One-hour slots of the working day (Director 18/12/2026): 8-9, 9-10, 10-11, 11-12,
-// 13:30-14:30, 14:30-15:30, 15:30-16:30, 16:30-17:30. A task belongs to the slot its
-// start falls in; a start outside every slot (before 8:00, lunch, after 17:30) has none.
-export const HOUR_SLOTS: [number, number][] = WORK.flatMap(([a, b]) => Array.from({ length: Math.ceil((b - a) / 60) }, (_, i) => [a + i * 60, Math.min(b, a + i * 60 + 60)] as [number, number]));
-export const slotOf = (start: number) => HOUR_SLOTS.findIndex(([a, b]) => start >= a && start < b);
+// Deadline (SLA) of a task = its end rounded up to the next full hour (Director 18/12/2026):
+// 9:05 -> 10:00, 10:55 -> 11:00, 15:30 -> 16:00; an end on the hour stays (9:00 -> 9:00).
+// Lateness, the "Khung giờ" grouping and the minute-50 reminder all go by this time.
+export const dueOf = (end: number) => Math.ceil(end / 60) * 60;

@@ -47,13 +47,14 @@ running Planning, Execution (checklist, SLA) and Report, plus career path / L&D.
   A date-based task on a non-working day moves to the working day before (D+1 follow-ups: the
   working day after). Only primary Growth PIC stores generate tasks. Factor H, holidays and Lark
   calendar sync are TBD. Catalogue is edited on `/settings/tasks`.
+  Deadline (SLA) = task end rounded up to the next full hour (`dueOf`, 9:05 -> 10:00); a task is late when not
+  done by then. The list's "Khung giờ" grouping is by deadline.
   New tasks: store "all" (`ALL_STORES`) makes one task per Growth PIC store of each receiver; an
   assigner may set a time slot or leave it to the receiver. Leaders with no store open on the team view.
   Staff may open the team view read-only (team totals + progress per person; no attention list,
   assigned list, detail table or opening another person's day): Growth team = primary PIC that day + own team.
   Lark notifications (Director 17/12/2026, `src/lib/tasks/notify.ts`, bot in `src/lib/lark-bot.ts`):
-  on assign; 9:00 plan; minute 50 of each hour (8:50-11:50, 13:50-16:50) for the `HOUR_SLOTS` slot it falls in
-  (8-9 ... 11-12, 13:30-14:30 ... 16:30-17:30);
+  on assign; 9:00 plan; minute 50 of each hour (8:50-11:50, 13:50-16:50) for open tasks due the coming hour;
   17:15 check-out; 17:45 leader summary. Every message tags the receiver (`MENTION` -> <at id=open_id>).
   Scheduled ones are POSTs from Supabase pg_cron to `/api/tasks/notify?slot=` with
   `TASKS_CRON_SECRET` (`scripts/tasks/notify_cron.sql`); test buttons on `/settings/tasks?tab=notify`.

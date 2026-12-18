@@ -3,8 +3,8 @@ import "server-only";
 // Lark notifications for the task module (approved by the Director 17/12/2026):
 // - assign:   right after a leader gives someone a task
 // - plan:     9:00, people who have not locked today's plan
-// - hour:     minute 50 of each hour (8:50 ... 11:50, 13:50 ... 16:50), tasks of the
-//             one-hour slot the call falls in (8-9 ... 11-12, 13:30-14:30 ... 16:30-17:30) not done yet
+// - hour:     minute 50 of each hour (8:50 ... 11:50, 13:50 ... 16:50), open tasks whose
+//             deadline (end rounded up to the hour, dueOf) is the coming full hour
 // - checkout: 17:15, people who have not checked out
 // - summary:  17:45, team summary to each leader (people they can see)
 // Scheduled kinds run only on working days and only send when there is something to say.
@@ -14,7 +14,6 @@ import type { User } from "../data/types";
 import { dictionaries } from "../i18n/dictionaries";
 import { botConfigured, card, MENTION, plain, sendCard, type SendResult } from "../lark-bot";
 import { isLeader, visibleUserIds } from "../rbac";
-import { HOUR_SLOTS, slotOf } from "./catalog";
 import { buildDay, roundPt, summarize } from "./engine";
 import { INTERNAL, personState } from "./load";
 import { loadConfig, loadState } from "./store";
@@ -146,14 +145,14 @@ function planCard(p: Person, day: string, target: number, warn: number, test: bo
   });
 }
 
-function hourCard(d: Data, items: TaskItem[], [from, to]: [number, number], test: boolean) {
+function hourCard(d: Data, items: TaskItem[], due: number, test: boolean) {
   const max = 8;
   const lines = items.slice(0, max).map((x) => `${b(`${hm(x.start!)}–${hm(x.start! + x.dur)}`)} · ${plain(x.name)} · ${storeName(d, x.storeId)} · ${b(`${pt(x.pts)} P`)}`);
   if (items.length > max) lines.push(fill(N.hourMore, { n: items.length - max }));
   return card({
     color: "orange",
-    title: (test ? N.testTag : "") + fill(N.hourTitle, { n: items.length, from: hm(from), to: hm(to) }),
-    body: `${greet()}${fill(N.hourIntro, { from: hm(from), to: hm(to) })}\n${bullets(lines)}\n\n${N.hourAsk}`,
+    title: (test ? N.testTag : "") + fill(N.hourTitle, { n: items.length, due: hm(due) }),
+    body: `${greet()}${fill(N.hourIntro, { due: hm(due) })}\n${bullets(lines)}\n\n${fill(N.hourAsk, { due: hm(due) })}`,
     button: { text: N.hourButton, url: tasksUrl() },
   });
 }
@@ -221,9 +220,8 @@ export async function runSlot(slot: Slot, opts: { only?: string; test?: boolean 
     return o;
   }
 
-  // The one-hour slot the call falls in (8:50 -> 8:00-9:00, 13:50 -> 13:30-14:30).
-  const current = slotOf(minute);
-  if (slot === "hour" && current < 0 && !test) return { ...o, note: "outside the working slots" };
+  // The coming full hour: 8:50 -> tasks due 9:00, 13:50 -> tasks due 14:00.
+  const comingDue = (Math.floor(minute / 60) + 1) * 60;
   for (const p of people) {
     if (!p.list.length && !test) continue;
     if (slot === "plan") {
@@ -233,13 +231,13 @@ export async function runSlot(slot: Slot, opts: { only?: string; test?: boolean 
       if (p.out && !test) o.skipped++;
       else await deliver(o, p.user, outCard(p, day, target, test));
     } else {
-      const open = (i: number) => (i < 0 ? [] : p.list.filter((x) => x.start !== null && slotOf(x.start) === i && x.status !== "done"));
-      let i = current;
-      // A test outside the slots shows the first slot that still has open tasks.
-      if (test && !open(i).length) i = HOUR_SLOTS.findIndex((_, k) => open(k).length > 0);
-      const items = open(i);
+      const open = (due: number) => p.list.filter((x) => x.due === due && x.status !== "done");
+      let due = comingDue;
+      // A test with nothing due in the coming hour shows the first deadline that still has open tasks.
+      if (test && !open(due).length) due = Math.min(...p.list.filter((x) => x.due !== null && x.status !== "done").map((x) => x.due!), comingDue);
+      const items = open(due);
       if (!items.length && !test) o.skipped++;
-      else await deliver(o, p.user, hourCard(d, items, HOUR_SLOTS[Math.max(0, i)], test));
+      else await deliver(o, p.user, hourCard(d, items, due, test));
     }
   }
   return o;

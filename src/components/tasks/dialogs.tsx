@@ -43,7 +43,7 @@ export function LateDialog({ t, items, day, today, now, onClose, onSubmit }: { t
   const [reason, setReason] = useState("");
   const [err, setErr] = useState(false);
   const late = items.filter((i) => i.late);
-  const end = Math.min(...late.map((i) => i.end ?? 0));
+  const end = Math.min(...late.map((i) => i.due ?? 0));
   const by = day < today ? fill(t.lateFrom, { d: dmy(day) }) : lateLabel(Math.max(1, now - end));
   const submit = () => (reason.trim().length < 5 ? setErr(true) : onSubmit(reason.trim()));
   return (
