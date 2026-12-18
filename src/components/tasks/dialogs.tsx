@@ -2,7 +2,7 @@
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { NewTask } from "@/lib/tasks/actions";
-import { AD_HOC_GROUPS, ALL_STORES, DAY_END, DAY_START, GROUP_LEARNING, GROUP_MEETING } from "@/lib/tasks/catalog";
+import { AD_HOC_GROUPS, ALL_STORES, DAY_END, DAY_START, dueOf, GROUP_LEARNING, GROUP_MEETING } from "@/lib/tasks/catalog";
 import { levelFromMinutes } from "@/lib/tasks/engine";
 import { dmy, hm, isWorkday, lateLabel, nextWorkday } from "@/lib/tasks/time";
 import type { Level, LevelCode, StoreRef, Suggestion, TaskItem } from "@/lib/tasks/types";
@@ -370,7 +370,10 @@ export function NewTaskDialog(p: {
             </div>
           </div>
           {later ? (
-            <p className="rounded-xl bg-panel px-3 py-2 text-xs text-body">{self ? t.scheduleLaterNote : t.scheduleAssigneeNote}</p>
+            <p className="rounded-xl bg-panel px-3 py-2 text-xs text-body">
+              {self ? t.scheduleLaterNote : t.scheduleAssigneeNote}
+              <span className="mt-1 block">{t.slaLater}</span>
+            </p>
           ) : (
             <div className="grid grid-cols-2 gap-3">
               <label className={label}>
@@ -398,6 +401,15 @@ export function NewTaskDialog(p: {
                 </p>
               )}
               {!self && <p className="col-span-2 text-xs text-body">{t.scheduleFixedNote}</p>}
+              {(() => {
+                const fin = level === "auto" || meeting ? end : start + p.levelMinutes(level as LevelCode);
+                return (
+                  <p className="col-span-2 rounded-xl bg-panel px-3 py-2 text-xs text-body">
+                    <b className="tabular text-sm text-ink">{fill(t.slaPlanned, { t: hm(dueOf(fin)) })}</b>
+                    <span className="block">{fill(t.slaRule, { end: hm(fin) })}</span>
+                  </p>
+                );
+              })()}
             </div>
           )}
           <label className={label}>
