@@ -244,6 +244,14 @@ export function TaskList(p: Props) {
                 {x.start !== null && ` → ${hm(x.end!)}`}
               </span>
             )}
+            {(() => {
+              const dues = r.items.map((i) => i.due).filter((v): v is number => v !== null);
+              return dues.length ? (
+                <span title={t.slaNote} className={cx("tabular whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold", r.late && !isDone ? "bg-error/10 text-error" : "bg-panel text-ink")}>
+                  {fill(t.slaAt, { t: hm(Math.min(...dues)) })}
+                </span>
+              ) : null;
+            })()}
             {merged ? (
               <span className="flex flex-wrap gap-1">
                 {r.items.map((i) => (
@@ -252,7 +260,7 @@ export function TaskList(p: Props) {
                     disabled={p.locked}
                     onClick={(e) => p.onTick([i.key], { x: e.clientX, y: e.clientY })}
                     aria-label={`${i.status === "done" ? t.untickAria : t.tickAria}: ${storeOf.get(i.storeId ?? "")?.label ?? ""}`}
-                    title={`${storeOf.get(i.storeId ?? "")?.label ?? ""} · ${hm(i.start ?? 0)}–${hm(i.end ?? 0)}`}
+                    title={`${storeOf.get(i.storeId ?? "")?.label ?? ""} · ${hm(i.start ?? 0)}–${hm(i.end ?? 0)}${i.due !== null ? ` · ${fill(t.slaAt, { t: hm(i.due) })}` : ""}`}
                     className={cx(
                       "inline-flex min-h-[26px] items-center gap-1.5 rounded-md border px-2 text-xs font-medium",
                       i.status === "done" ? "border-success text-success" : i.late ? "border-error text-ink" : "border-hairline-strong text-ink",
