@@ -3,8 +3,8 @@ import "server-only";
 // Lark notifications for the task module (approved by the Director 17/12/2026):
 // - assign:   right after a leader gives someone a task
 // - plan:     9:00, people who have not locked today's plan
-// - hour:     minute 50 of each one-hour slot (8-9 ... 11-12, 13:30-14:30 ... 16:30-17:30),
-//             tasks of that slot not done yet
+// - hour:     minute 50 of each hour (8:50 ... 11:50, 13:50 ... 16:50), tasks of the
+//             one-hour slot the call falls in (8-9 ... 11-12, 13:30-14:30 ... 16:30-17:30) not done yet
 // - checkout: 17:15, people who have not checked out
 // - summary:  17:45, team summary to each leader (people they can see)
 // Scheduled kinds run only on working days and only send when there is something to say.
@@ -221,7 +221,7 @@ export async function runSlot(slot: Slot, opts: { only?: string; test?: boolean 
     return o;
   }
 
-  // The one-hour slot the call falls in (8:50 -> 8:00-9:00, 14:20 -> 13:30-14:30).
+  // The one-hour slot the call falls in (8:50 -> 8:00-9:00, 13:50 -> 13:30-14:30).
   const current = slotOf(minute);
   if (slot === "hour" && current < 0 && !test) return { ...o, note: "outside the working slots" };
   for (const p of people) {

@@ -52,7 +52,8 @@ running Planning, Execution (checklist, SLA) and Report, plus career path / L&D.
   Staff may open the team view read-only (team totals + progress per person; no attention list,
   assigned list, detail table or opening another person's day): Growth team = primary PIC that day + own team.
   Lark notifications (Director 17/12/2026, `src/lib/tasks/notify.ts`, bot in `src/lib/lark-bot.ts`):
-  on assign; 9:00 plan; minute 50 of each one-hour slot (`HOUR_SLOTS`: 8-9 ... 11-12, 13:30-14:30 ... 16:30-17:30);
+  on assign; 9:00 plan; minute 50 of each hour (8:50-11:50, 13:50-16:50) for the `HOUR_SLOTS` slot it falls in
+  (8-9 ... 11-12, 13:30-14:30 ... 16:30-17:30);
   17:15 check-out; 17:45 leader summary. Every message tags the receiver (`MENTION` -> <at id=open_id>).
   Scheduled ones are POSTs from Supabase pg_cron to `/api/tasks/notify?slot=` with
   `TASKS_CRON_SECRET` (`scripts/tasks/notify_cron.sql`); test buttons on `/settings/tasks?tab=notify`.
