@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { DAY_END, DAY_START } from "@/lib/tasks/catalog";
+import { DAY_END, DAY_START, HOUR_SLOTS, slotOf } from "@/lib/tasks/catalog";
 import { roundPt } from "@/lib/tasks/engine";
 import { dm, hm, lateLabel } from "@/lib/tasks/time";
 import type { StoreRef, TaskItem, TaskStatus } from "@/lib/tasks/types";
@@ -107,10 +107,27 @@ export function TaskList(p: Props) {
         return LEVEL_LABEL[x.level];
       case "source":
         return x.src === "self" || x.src === "paste" || (x.src === "moved" && x.own) ? t.sourceOwn : t.sourceGiven;
-      case "time":
-        return x.start === null ? t.timeNone : x.start < 720 ? t.timeMorning : x.start < DAY_END ? t.timeAfternoon : t.timeAfter;
+      case "time": {
+        if (x.start === null) return t.timeNone;
+        const i = slotOf(x.start);
+        return i < 0 ? t.timeAfter : `${hm(HOUR_SLOTS[i][0])}–${hm(HOUR_SLOTS[i][1])}`;
+      }
     }
   };
+
+  // Group order comes from the whole day, done tasks included, so ticking a task never
+  // moves its group: the next task of the same group simply takes its place.
+  const order = useMemo(() => {
+    const m = new Map<string, number>();
+    const all = toRows(p.list, !dims.includes("store"));
+    const sorted = dims.includes("time") ? [...all].sort((a, b) => (a.head.start ?? 1e5) - (b.head.start ?? 1e5)) : all;
+    for (const d of DIMS) sorted.forEach((r) => {
+      const k = `${d}|${dimValue(d, r)}`;
+      if (!m.has(k)) m.set(k, m.size);
+    });
+    return m;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.list, dims]);
 
   const render = (rs: Row[], level: number, path: string, mode: "late" | "plain"): React.ReactNode => {
     if (level >= dims.length)
@@ -121,7 +138,7 @@ export function TaskList(p: Props) {
       const k = dimValue(d, r);
       groups.set(k, [...(groups.get(k) ?? []), r]);
     }
-    return [...groups.entries()].map(([k, list]) => {
+    return [...groups.entries()].sort((a, b) => (order.get(`${d}|${a[0]}`) ?? 1e9) - (order.get(`${d}|${b[0]}`) ?? 1e9)).map(([k, list]) => {
       const id = `${path}/${k}`;
       const isClosed = closed.has(id);
       return (

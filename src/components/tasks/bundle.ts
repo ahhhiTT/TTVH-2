@@ -10,7 +10,9 @@ export interface TeamRow {
   earned: number;
   n: number;
   done: number;
+  doneLate: number;
   late: number;
+  latePts: number;
   waiting: number;
   load: number;
   planned: boolean;

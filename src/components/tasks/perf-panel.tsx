@@ -65,6 +65,13 @@ export function PerfPanel(p: Props) {
   }, [p.list]);
 
   const ratio = Math.min(1, s.earned / target);
+  // Late Points (past their time, not done) follow the earned arc in yellow.
+  const latePts = p.list.filter((x) => x.late && x.status !== "done").reduce((a, x) => a + x.pts, 0);
+  const lateRatio = Math.min(1 - ratio, latePts / target);
+  const doneLateN = p.list.filter((x) => x.status === "done" && x.lateReason).length;
+  const due = s.done + s.late;
+  const onTimeDay = due ? (s.done - doneLateN) / due : null;
+  const lateDay = due ? (doneLateN + s.late) / due : null;
   const R = 42;
   const C = 2 * Math.PI * R;
 
@@ -76,6 +83,9 @@ export function PerfPanel(p: Props) {
         <div className="flex flex-col items-center gap-2">
           <svg width="120" height="120" viewBox="0 0 120 120" role="img" aria-label={`${pts(s.earned)}/${target} P`}>
             <circle cx="60" cy="60" r={R} fill="none" stroke="var(--surface-strong)" strokeWidth="12" />
+            {lateRatio > 0 && (
+              <circle cx="60" cy="60" r={R} fill="none" stroke="var(--late)" strokeWidth="12" strokeDasharray={`${C * lateRatio} ${C}`} transform={`rotate(${-90 + ratio * 360} 60 60)`} />
+            )}
             {ratio > 0 && <circle
               cx="60"
               cy="60"
@@ -97,6 +107,16 @@ export function PerfPanel(p: Props) {
           <div className="text-center">
             <div className="text-[13px] font-semibold text-ink">{p.day === p.today ? t.dashToday : dm(p.day)}</div>
             <div className="tabular text-xs text-body">{fill(t.dashTodaySub, { done: s.done, n: s.n })}</div>
+            <div className="tabular mt-1 flex flex-wrap justify-center gap-x-3 text-xs text-body" title={t.pctNote}>
+              <span className="inline-flex items-center gap-1">
+                <span aria-hidden className="size-2 rounded-full bg-success" />
+                {t.onTimePct} <b className="text-ink">{onTimeDay === null ? t.noData : fmtPercent(onTimeDay)}</b>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span aria-hidden className="size-2 rotate-45 bg-[var(--late)]" />
+                {t.latePct} <b className="text-ink">{lateDay === null ? t.noData : fmtPercent(lateDay)}</b>
+              </span>
+            </div>
           </div>
         </div>
 
