@@ -14,6 +14,7 @@ import type { User } from "../data/types";
 import { dictionaries } from "../i18n/dictionaries";
 import { botConfigured, card, MENTION, plain, sendCard, type SendResult } from "../lark-bot";
 import { isLeader, visibleUserIds } from "../rbac";
+import { END_OF_DAY } from "./catalog";
 import { buildDay, roundPt, summarize } from "./engine";
 import { INTERNAL, personState } from "./load";
 import { loadConfig, loadState } from "./store";
@@ -159,7 +160,8 @@ function hourCard(d: Data, items: TaskItem[], due: number, test: boolean) {
 
 function outCard(p: Person, day: string, target: number, test: boolean) {
   const s = summarize(p.list);
-  const open = p.list.filter((x) => x.status !== "done");
+  // Tasks due at 24:00 (after hours) are still on time at 17:15, so they are left out.
+  const open = p.list.filter((x) => x.status !== "done" && x.due !== END_OF_DAY);
   const fixed = open.filter((x) => x.src === "std").length;
   const adhoc = open.length - fixed;
   const lines: string[] = [];

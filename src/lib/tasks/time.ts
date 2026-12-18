@@ -59,6 +59,8 @@ export function mondayOf(s: string) {
 }
 
 export const hm = (m: number) => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
+// A deadline at the end of the day reads 24:00, not 00:00.
+export const hmDue = (m: number) => (m >= 1440 ? "24:00" : hm(m));
 export const dmy = (s: string) => `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
 export const dm = (s: string) => `${s.slice(8, 10)}/${s.slice(5, 7)}`;
 
