@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import type { NextRequest } from "next/server";
 import { logAttempt, startSession } from "@/lib/auth";
 import { getData } from "@/lib/data/dataset";
+import { supabase } from "@/lib/db/supabase";
 import { finishFlow, LARK_COOKIE } from "@/lib/lark";
 import { demoMode } from "@/lib/session";
 
@@ -18,6 +19,11 @@ export async function GET(request: NextRequest) {
     redirect(`/login?lark=${result.error}`);
   }
   await logAttempt(result.email, true);
+  // open_id lets the bot message this person (Lark cannot look up enterprise emails).
+  if (result.openId) {
+    const db = supabase();
+    await db?.from("lark_identities").upsert({ person_id: result.user.id, open_id: result.openId, updated_at: new Date().toISOString() });
+  }
   await startSession(result.user.id);
   redirect("/");
 }

@@ -1055,6 +1055,7 @@ const vi = {
     testFail: "Gửi không được (mã lỗi {code}). Kiểm tra app Lark đã bật Bot, có quyền im:message:send_as_bot, đã phát hành phiên bản mới và bạn nằm trong phạm vi sử dụng app.",
     testNoApp: "Chưa cài LARK_APP_ID và LARK_APP_SECRET trên Vercel.",
     testNoEmail: "Tài khoản của bạn chưa có email.",
+    testNoLark: "Bot chưa nhắn được cho bạn vì bạn chưa đăng nhập web bằng Lark lần nào. Đăng xuất, bấm Đăng nhập bằng Lark, rồi gửi thử lại. Mỗi nhân sự cần đăng nhập bằng Lark một lần để nhận thông báo.",
     cronHelp: "Lịch hẹn giờ chạy từ Supabase (pg_cron). Cách bật: file scripts/tasks/notify_cron.sql trong repo.",
   },
 };
@@ -2098,6 +2099,7 @@ const en: Dictionary = {
     testFail: "Could not send (error {code}). Check that the Lark app has Bot enabled, the im:message:send_as_bot scope, a released new version, and that you are in the app's availability.",
     testNoApp: "LARK_APP_ID and LARK_APP_SECRET are not set on Vercel.",
     testNoEmail: "Your account has no email.",
+    testNoLark: "The bot cannot reach you yet because you have never signed in to the web with Lark. Sign out, choose Sign in with Lark, then send the test again. Each person needs to sign in with Lark once to receive notifications.",
     cronHelp: "The schedule runs from Supabase (pg_cron). Setup: scripts/tasks/notify_cron.sql in the repo.",
   },
 };

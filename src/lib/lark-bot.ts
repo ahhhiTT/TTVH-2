@@ -2,8 +2,12 @@ import "server-only";
 
 // Messages from the bot of the Lark app used for sign-in (LARK_APP_ID, LARK_APP_SECRET).
 // The app needs the Bot feature and the im:message:send_as_bot scope, and the person
-// must be inside the app's availability. Messages go to a person by email, so nobody
-// has to authorise anything. A failed send is logged and never breaks the caller.
+// must be inside the app's availability. Lark cannot find people by their enterprise
+// email (@upbase.asia), so a person is reached by the open_id saved at their last Sign in
+// with Lark (table lark_identities); without one the emails are tried as a fallback.
+// A failed send is logged and never breaks the caller.
+
+import { supabase } from "./db/supabase";
 
 const BASE = "https://open.larksuite.com/open-apis";
 
@@ -46,7 +50,30 @@ const mask = (email: string) => email.replace(/^(.).*(@.*)$/, "$1***$2");
 
 export type SendResult = { ok: true } | { ok: false; error: string };
 
-export async function sendCard(email: string, body: ReturnType<typeof card>): Promise<SendResult> {
+export interface Recipient {
+  personId: string;
+  emails: string[]; // fallback when the person has never signed in with Lark
+}
+
+async function openIdOf(personId: string): Promise<string | null> {
+  const db = supabase();
+  if (!db) return null;
+  const { data } = await db.from("lark_identities").select("open_id").eq("person_id", personId).maybeSingle();
+  return (data?.open_id as string | undefined) ?? null;
+}
+
+async function post(token: string, type: "open_id" | "email", id: string, body: ReturnType<typeof card>) {
+  const res = await fetch(`${BASE}/im/v1/messages?receive_id_type=${type}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json; charset=utf-8" },
+    body: JSON.stringify({ receive_id: id, msg_type: "interactive", content: JSON.stringify(body) }),
+    cache: "no-store",
+  });
+  const j = (await res.json().catch(() => null)) as { code?: number; msg?: string } | null;
+  return { ok: Boolean(j && j.code === 0), code: String(j?.code ?? res.status), msg: j?.msg ?? "" };
+}
+
+export async function sendCard(to: Recipient, body: ReturnType<typeof card>): Promise<SendResult> {
   if (!botConfigured()) {
     // Without the app keys nothing is sent; the message is written to the log instead.
     console.info("[lark-bot] not configured, not sent:", body.header.title.content, "|", body.elements[0] && "content" in body.elements[0] ? body.elements[0].content : "");
@@ -54,20 +81,22 @@ export async function sendCard(email: string, body: ReturnType<typeof card>): Pr
   }
   try {
     const token = await tenantToken();
-    const res = await fetch(`${BASE}/im/v1/messages?receive_id_type=email`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json; charset=utf-8" },
-      body: JSON.stringify({ receive_id: email, msg_type: "interactive", content: JSON.stringify(body) }),
-      cache: "no-store",
-    });
-    const j = (await res.json().catch(() => null)) as { code?: number; msg?: string } | null;
-    if (!j || j.code !== 0) {
-      console.error("[lark-bot] send failed", mask(email), j?.code ?? res.status, j?.msg ?? "");
-      return { ok: false, error: String(j?.code ?? res.status) };
+    const openId = await openIdOf(to.personId);
+    const tries: ["open_id" | "email", string][] = [
+      ...(openId ? [["open_id", openId] as ["open_id", string]] : []),
+      ...[...new Set(to.emails.map((e) => e.trim()).filter(Boolean))].map((e) => ["email", e] as ["email", string]),
+    ];
+    if (!tries.length) return { ok: false, error: "no_lark_id" };
+    let last = { code: "", msg: "" };
+    for (const [type, id] of tries) {
+      const r = await post(token, type, id, body);
+      if (r.ok) return { ok: true };
+      last = r;
+      console.error("[lark-bot] send failed", to.personId, type, type === "email" ? mask(id) : "", r.code, r.msg);
     }
-    return { ok: true };
+    return { ok: false, error: openId ? last.code : "no_lark_login" };
   } catch (e) {
-    console.error("[lark-bot] send error", mask(email), e instanceof Error ? e.message : e);
+    console.error("[lark-bot] send error", to.personId, e instanceof Error ? e.message : e);
     return { ok: false, error: "network" };
   }
 }

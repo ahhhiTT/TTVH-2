@@ -264,7 +264,13 @@ export default async function TaskCatalogPage({ searchParams }: { searchParams: 
             {one(sp.nok) && <Notice>{N.testOk}</Notice>}
             {one(sp.nerr) && (
               <Notice tone="warning">
-                {one(sp.nerr) === "noapp" ? N.testNoApp : one(sp.nerr) === "noemail" ? N.testNoEmail : N.testFail.replace("{code}", one(sp.code) || "?")}
+                {one(sp.nerr) === "noapp"
+                  ? N.testNoApp
+                  : one(sp.nerr) === "noemail"
+                    ? N.testNoEmail
+                    : one(sp.code) === "no_lark_login"
+                      ? N.testNoLark
+                      : N.testFail.replace("{code}", one(sp.code) || "?")}
               </Notice>
             )}
             <dl className="grid max-w-2xl gap-2 text-[13px]">

@@ -38,6 +38,8 @@ export function siteUrl() {
 const tasksUrl = (q = "") => `${siteUrl()}/tasks${q}`;
 
 export const emailOf = (u: User) => u.email?.trim() || u.personalEmail?.trim() || null;
+// Bot recipient: open_id from the last Lark sign-in, emails only as a fallback.
+export const recipientOf = (u: User) => ({ personId: u.id, emails: [u.personalEmail ?? "", u.email ?? ""] });
 
 function storeName(d: Data, id: string | null) {
   if (!id) return N.noStore;
@@ -47,12 +49,7 @@ function storeName(d: Data, id: string | null) {
 type Outcome = { sent: number; skipped: number; failed: number; errors: string[] };
 const outcome = (): Outcome => ({ sent: 0, skipped: 0, failed: 0, errors: [] });
 async function deliver(o: Outcome, user: User, c: ReturnType<typeof card>) {
-  const email = emailOf(user);
-  if (!email) {
-    o.skipped++;
-    return;
-  }
-  const r: SendResult = await sendCard(email, c);
+  const r: SendResult = await sendCard(recipientOf(user), c);
   if (r.ok) o.sent++;
   else {
     o.failed++;

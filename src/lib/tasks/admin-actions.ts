@@ -12,7 +12,7 @@ import { getCurrentUser } from "../session";
 import { DEFAULT_SETTINGS, DEFAULT_SUGGESTIONS, DEFAULT_TEMPLATES } from "./catalog";
 import { dictionaries } from "../i18n/dictionaries";
 import { botConfigured, sendCard } from "../lark-bot";
-import { assignCard, emailOf, runSlot, SLOTS, type Slot } from "./notify";
+import { assignCard, recipientOf, runSlot, SLOTS, type Slot } from "./notify";
 import { audit, loadConfig } from "./store";
 import { vnNow } from "./time";
 import type { Adhoc, Level, LevelCode, Settings } from "./types";
@@ -150,8 +150,6 @@ export async function testNotify(formData: FormData) {
   const kind = String(formData.get("kind") ?? "");
   const to = (q: string) => redirect(`/settings/tasks?tab=notify&${q}`);
   if (!botConfigured()) to("nerr=noapp");
-  const email = emailOf(user);
-  if (!email) to("nerr=noemail");
   let r: { sent: number; errors: string[] };
   if (kind === "assign") {
     const d = await getData();
@@ -176,7 +174,7 @@ export async function testNotify(formData: FormData) {
       createdBy: user.id,
       archivedAt: null,
     };
-    const res = await sendCard(email!, assignCard(d, user, [sample], true));
+    const res = await sendCard(recipientOf(user), assignCard(d, user, [sample], true));
     r = { sent: res.ok ? 1 : 0, errors: res.ok ? [] : [res.error] };
   } else if ((SLOTS as string[]).includes(kind)) {
     r = await runSlot(kind as Slot, { only: user.id, test: true });

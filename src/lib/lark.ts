@@ -44,6 +44,7 @@ export function startFlow(origin: string) {
 
 interface LarkUser {
   name?: string;
+  open_id?: string;
   email?: string;
   enterprise_email?: string;
   tenant_key?: string;
@@ -55,7 +56,7 @@ export async function finishFlow(
   origin: string,
   params: URLSearchParams,
   cookie: string | undefined,
-): Promise<{ user: User; email: string } | { error: LarkError; email?: string }> {
+): Promise<{ user: User; email: string; openId: string | null } | { error: LarkError; email?: string }> {
   if (!larkConfigured()) return { error: "not_configured" };
   if (params.get("error")) return { error: "denied" };
   const [state, verifier] = (cookie ?? "").split(".");
@@ -98,7 +99,7 @@ export async function finishFlow(
   if (!emails.length) return { error: "no_email" };
   for (const email of emails) {
     const user = findByEmail(d, email);
-    if (user) return { user, email };
+    if (user) return { user, email, openId: u.open_id ?? null };
   }
   return { error: "no_account", email: emails[0] };
 }
