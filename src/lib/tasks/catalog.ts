@@ -119,5 +119,8 @@ export const ALL_STORES = "__all";
 
 // Deadline (SLA) of a task = its end rounded up to the next full hour (Director 18/12/2026):
 // 9:05 -> 10:00, 10:55 -> 11:00, 15:30 -> 16:00; an end on the hour stays (9:00 -> 9:00).
-// Lateness, the "Khung giờ" grouping and the minute-50 reminder all go by this time.
-export const dueOf = (end: number) => Math.ceil(end / 60) * 60;
+// A task outside working hours (starting before 8:00 or ending after 17:30) is due at 24:00
+// of its day (Director 18/12/2026). Lateness, the "Khung giờ" grouping and the minute-50
+// reminder all go by this time.
+export const END_OF_DAY = 1440;
+export const dueOf = (end: number, start: number = end) => (start < DAY_START || end > DAY_END ? END_OF_DAY : Math.ceil(end / 60) * 60);
