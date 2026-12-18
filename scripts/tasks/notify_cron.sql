@@ -9,7 +9,7 @@
 --
 -- Times are UTC (Vietnam = UTC+7). Jobs fire every day; the web skips non-working days.
 --   tk-plan      02:00 UTC = 09:00  remind people who have not locked the plan
---   tk-hour      xx:50 UTC 01-04, 06-09 = 08:50 ... 11:50, 13:50 ... 16:50  open tasks of the hour
+--   tk-hour      08:50 ... 11:50 and 13:50 ... 16:50  open tasks of the slot the call falls in
 --   tk-checkout  10:15 UTC = 17:15  remind check-out
 --   tk-summary   10:45 UTC = 17:45  team summary to leaders
 
@@ -32,6 +32,8 @@ revoke all on function public.tk_notify(text) from public, anon, authenticated;
 
 select cron.unschedule(jobname) from cron.job where jobname like 'tk-%';
 select cron.schedule('tk-plan', '0 2 * * *', $$select public.tk_notify('plan')$$);
+-- Minute 50 of each hour: 08:50 ... 11:50 and 13:50 ... 16:50 (01:50-04:50, 06:50-09:50 UTC).
+-- Each call reminds the one-hour slot it falls in (13:50 -> 13:30-14:30).
 select cron.schedule('tk-hour', '50 1-4,6-9 * * *', $$select public.tk_notify('hour')$$);
 select cron.schedule('tk-checkout', '15 10 * * *', $$select public.tk_notify('checkout')$$);
 select cron.schedule('tk-summary', '45 10 * * *', $$select public.tk_notify('summary')$$);

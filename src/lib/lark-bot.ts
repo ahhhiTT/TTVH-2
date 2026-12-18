@@ -52,7 +52,16 @@ export type SendResult = { ok: true } | { ok: false; error: string };
 
 export interface Recipient {
   personId: string;
+  name?: string; // shown in place of the @mention when there is no open_id
   emails: string[]; // fallback when the person has never signed in with Lark
+}
+
+// Card text may hold MENTION where the receiver is tagged (Director 18/12/2026):
+// <at id=open_id> when known, otherwise the name in bold.
+export const MENTION = "@@mention@@";
+function withMention(body: ReturnType<typeof card>, openId: string | null, name: string): ReturnType<typeof card> {
+  const tag = openId ? `<at id=${openId}></at>` : `**${plain(name)}**`;
+  return { ...body, elements: body.elements.map((e) => ("content" in e && typeof e.content === "string" ? { ...e, content: e.content.split(MENTION).join(tag) } : e)) };
 }
 
 async function openIdOf(personId: string): Promise<string | null> {
@@ -76,12 +85,14 @@ async function post(token: string, type: "open_id" | "email", id: string, body: 
 export async function sendCard(to: Recipient, body: ReturnType<typeof card>): Promise<SendResult> {
   if (!botConfigured()) {
     // Without the app keys nothing is sent; the message is written to the log instead.
-    console.info("[lark-bot] not configured, not sent:", body.header.title.content, "|", body.elements[0] && "content" in body.elements[0] ? body.elements[0].content : "");
+    const shown = withMention(body, null, to.name ?? "");
+    console.info("[lark-bot] not configured, not sent:", shown.header.title.content, "|", shown.elements[0] && "content" in shown.elements[0] ? shown.elements[0].content : "");
     return { ok: false, error: "not_configured" };
   }
   try {
     const token = await tenantToken();
     const openId = await openIdOf(to.personId);
+    const msg = withMention(body, openId, to.name ?? "");
     const tries: ["open_id" | "email", string][] = [
       ...(openId ? [["open_id", openId] as ["open_id", string]] : []),
       ...[...new Set(to.emails.map((e) => e.trim()).filter(Boolean))].map((e) => ["email", e] as ["email", string]),
@@ -89,7 +100,7 @@ export async function sendCard(to: Recipient, body: ReturnType<typeof card>): Pr
     if (!tries.length) return { ok: false, error: "no_lark_id" };
     let last = { code: "", msg: "" };
     for (const [type, id] of tries) {
-      const r = await post(token, type, id, body);
+      const r = await post(token, type, id, msg);
       if (r.ok) return { ok: true };
       last = r;
       console.error("[lark-bot] send failed", to.personId, type, type === "email" ? mask(id) : "", r.code, r.msg);

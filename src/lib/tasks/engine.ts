@@ -10,7 +10,7 @@
 //   their time slot is fixed.
 //   Factor H multiplies tasks marked "Áp dụng H": values are TBD (1,0 until set).
 
-import { DAY_END, DAY_START, GROUP_COMPANY, WORK, WORK_MINUTES } from "./catalog";
+import { DAY_END, DAY_START, dueOf, GROUP_COMPANY, WORK, WORK_MINUTES } from "./catalog";
 import { addDays, isDoubleDay, isWorkday, parseDay, weekday } from "./time";
 import type { Adhoc, AnyLevel, LevelCode, PersonState, Settings, TaskItem, Template } from "./types";
 
@@ -112,6 +112,7 @@ export function buildDay({ day, today, now, settings, templates, state }: BuildI
         dur,
         pts: points(settings, t.level, dur, t.applyH ? s.h : 1),
         status: "todo",
+        due: null,
         late: false,
         lateReason: null,
         lateLabel: null,
@@ -143,6 +144,7 @@ export function buildDay({ day, today, now, settings, templates, state }: BuildI
       dur,
       pts: points(settings, a.level, dur, a.applyH && a.storeId ? (factor.get(a.storeId) ?? 1) : 1),
       status: "todo",
+      due: null,
       late: false,
       lateReason: null,
       lateLabel: null,
@@ -176,7 +178,8 @@ export function buildDay({ day, today, now, settings, templates, state }: BuildI
     t.status = m?.status ?? "todo";
     t.lateReason = m?.lateReason ?? null;
     t.lateLabel = m?.lateLabel ?? null;
-    t.late = t.status !== "done" && t.end !== null && (day < today || (day === today && t.end <= now));
+    t.due = t.end === null ? null : dueOf(t.end);
+    t.late = t.status !== "done" && t.due !== null && (day < today || (day === today && t.due <= now));
   }
   return list.sort((a, b) => (a.start ?? 9999) - (b.start ?? 9999));
 }

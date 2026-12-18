@@ -54,7 +54,7 @@ export async function setStatus(input: { day: string; keys: string[]; status: Ta
       day,
       status,
       lateReason: t!.late && status === "done" ? reason : null,
-      lateLabel: t!.late && status === "done" ? (day < today ? `>1d` : lateLabel(Math.max(1, minute - (t!.end ?? minute)))) : null,
+      lateLabel: t!.late && status === "done" ? (day < today ? `>1d` : lateLabel(Math.max(1, minute - (t!.due ?? minute)))) : null,
     })),
     user.id,
   );

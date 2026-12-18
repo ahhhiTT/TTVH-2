@@ -113,6 +113,7 @@ export interface TaskItem {
   goal: string | null;
   start: number | null;
   end: number | null;
+  due: number | null; // deadline: end rounded up to the hour (dueOf)
   dur: number;
   pts: number;
   status: TaskStatus;

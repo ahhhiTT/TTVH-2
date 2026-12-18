@@ -5,6 +5,7 @@ import { dmy, hm } from "@/lib/tasks/time";
 import type { Settings } from "@/lib/tasks/types";
 import { cx, td, th } from "../ui";
 import type { AssignedRow, TeamRow } from "./bundle";
+import { fmtPercent } from "@/lib/format";
 import { btn, fill, LateMark, LEVEL_LABEL, pct0, pts, STATUS_TONE, StatusShape, type T } from "./parts";
 
 export function TeamView(p: {
@@ -32,7 +33,14 @@ export function TeamView(p: {
       ].filter(Boolean) as string[],
     }))
     .filter((x) => x.items.length);
-  const total = p.team.reduce((a, r) => ({ plan: a.plan + r.plan, earned: a.earned + r.earned, n: a.n + r.n, done: a.done + r.done }), { plan: 0, earned: 0, n: 0, done: 0 });
+  const total = p.team.reduce(
+    (a, r) => ({ plan: a.plan + r.plan, earned: a.earned + r.earned, n: a.n + r.n, done: a.done + r.done, doneLate: a.doneLate + r.doneLate, late: a.late + r.late }),
+    { plan: 0, earned: 0, n: 0, done: 0, doneLate: 0, late: 0 },
+  );
+  // Out of tasks already due: done on time vs late (done late, or past their time and not done).
+  const due = total.done + total.late;
+  const onTime = due ? (total.done - total.doneLate) / due : null;
+  const lateShare = due ? (total.doneLate + total.late) / due : null;
   const [openOnly, setOpenOnly] = useState(false);
   const overdue = (a: AssignedRow) => a.status !== "done" && a.day < p.today;
   const as = {
@@ -87,7 +95,18 @@ export function TeamView(p: {
           <div className="tabular mt-3 text-[13px] text-body">
             {t.teamDone}: <b className="text-ink">{total.done}/{total.n}</b>
           </div>
-          <Bar value={total.n ? total.done / total.n : 0} label={t.teamDone} />
+          <Stack n={total.n} parts={[[total.done - total.doneLate, "bg-success"], [total.doneLate + total.late, "bg-[var(--late)]"]]} label={t.teamDone} />
+          <div className="tabular mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px]" title={t.pctNote}>
+            <span className="inline-flex items-center gap-1.5 text-body">
+              <span aria-hidden className="size-2.5 rounded-full bg-success" />
+              {t.onTimePct}: <b className="text-ink">{onTime === null ? t.noData : fmtPercent(onTime)}</b>
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-body">
+              <span aria-hidden className="size-2.5 rotate-45 bg-[var(--late)]" />
+              {t.latePct}: <b className="text-ink">{lateShare === null ? t.noData : fmtPercent(lateShare)}</b>
+            </span>
+          </div>
+          <p className="mt-1 text-xs text-muted">{t.pctNote}</p>
           {!p.limited && (
             <button className={cx("mt-4 flex w-full", btn("primary"))} onClick={p.onNew}>
               {t.newTask}
@@ -107,6 +126,7 @@ export function TeamView(p: {
                   <span className="truncate text-[13px] font-medium text-ink">{r.name}</span>
                   <span className="relative h-3 overflow-hidden rounded-full bg-surface-strong" title={`${pts(r.earned)}/${pts(r.plan)} P`}>
                     <span className="absolute inset-y-0 left-0 rounded-full bg-[var(--accent-blue)] opacity-25" style={{ width: `${(r.plan / scale) * 100}%` }} />
+                    <span className="absolute inset-y-0 rounded-r-full bg-[var(--late)]" style={{ left: `${(r.earned / scale) * 100}%`, width: `${(r.latePts / scale) * 100}%` }} />
                     <span className={cx("absolute inset-y-0 left-0 rounded-full", r.earned >= settings.target ? "bg-success" : "bg-[var(--accent-blue)]")} style={{ width: `${(r.earned / scale) * 100}%` }} />
                     <span aria-hidden className="absolute inset-y-0 w-0.5 bg-ink" style={{ left: `${(settings.target / scale) * 100}%` }} />
                   </span>
@@ -260,6 +280,17 @@ function Bar({ value, label }: { value: number; label: string }) {
   return (
     <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-strong" role="progressbar" aria-label={label} aria-valuenow={Math.round(v * 100)} aria-valuemin={0} aria-valuemax={100}>
       <div className="h-full rounded-full bg-success" style={{ width: `${v * 100}%` }} />
+    </div>
+  );
+}
+
+// One bar split into coloured parts of n (the rest stays grey).
+function Stack({ n, parts, label }: { n: number; parts: [number, string][]; label: string }) {
+  return (
+    <div className="mt-1.5 flex h-2 overflow-hidden rounded-full bg-surface-strong" role="img" aria-label={label}>
+      {parts.map(([v, c], i) => (
+        <div key={i} className={c} style={{ width: `${n ? (Math.max(0, v) / n) * 100 : 0}%` }} />
+      ))}
     </div>
   );
 }

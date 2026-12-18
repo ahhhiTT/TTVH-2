@@ -39,6 +39,7 @@
   /* Module accents — identity colors for icons and plates only, never for text
      on large areas or CTAs. Derived from the design's link/preview accents. */
   --accent-blue: #0d74ce;
+  --late: #f2b705; /* late tasks on progress charts */
   --accent-purple: #8145b5;
   --accent-cyan: #0b8fc4;
   --accent-green: #16a34a;
@@ -92,6 +93,7 @@
     --shadow-color: rgba(0, 0, 0, 0.4);
     --shadow-hover: rgba(0, 0, 0, 0.6);
     --accent-blue: #5aa9f0;
+    --late: #e3b53b;
     --accent-purple: #b388e0;
     --accent-cyan: #47c2ff;
     --accent-green: #4ccb76;
@@ -131,6 +133,7 @@
   --shadow-color: rgba(0, 0, 0, 0.4);
   --shadow-hover: rgba(0, 0, 0, 0.6);
   --accent-blue: #5aa9f0;
+  --late: #e3b53b;
   --accent-purple: #b388e0;
   --accent-cyan: #47c2ff;
   --accent-green: #4ccb76;

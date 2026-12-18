@@ -3,7 +3,8 @@ import "server-only";
 // Lark notifications for the task module (approved by the Director 17/12/2026):
 // - assign:   right after a leader gives someone a task
 // - plan:     9:00, people who have not locked today's plan
-// - hour:     minute 50 of each working hour, tasks of that hour not done yet
+// - hour:     minute 50 of each hour (8:50 ... 11:50, 13:50 ... 16:50), open tasks whose
+//             deadline (end rounded up to the hour, dueOf) is the coming full hour
 // - checkout: 17:15, people who have not checked out
 // - summary:  17:45, team summary to each leader (people they can see)
 // Scheduled kinds run only on working days and only send when there is something to say.
@@ -11,7 +12,7 @@ import "server-only";
 import { getData, type Data } from "../data/dataset";
 import type { User } from "../data/types";
 import { dictionaries } from "../i18n/dictionaries";
-import { botConfigured, card, plain, sendCard, type SendResult } from "../lark-bot";
+import { botConfigured, card, MENTION, plain, sendCard, type SendResult } from "../lark-bot";
 import { isLeader, visibleUserIds } from "../rbac";
 import { buildDay, roundPt, summarize } from "./engine";
 import { INTERNAL, personState } from "./load";
@@ -29,6 +30,9 @@ const pt = (x: number) => String(roundPt(x)).replace(".", ",");
 const dayLabel = (day: string) => `${N.weekdays[parseDay(day).getDay()]}, ${dmy(day).slice(0, 5)}`;
 const levelLabel = (l: AnyLevel) => (l === "LARK" ? A.lark : fill(A.levelName, { n: l.slice(1) }));
 const bullets = (lines: string[]) => lines.map((l) => `• ${l}`).join("\n");
+// Every message opens by tagging the receiver (Director 18/12/2026).
+const greet = () => `${fill(N.greet, { at: MENTION })}\n\n`;
+const b = (x: string | number) => `**${x}**`;
 
 export function siteUrl() {
   if (process.env.SITE_URL) return process.env.SITE_URL.replace(/\/$/, "");
@@ -39,7 +43,7 @@ const tasksUrl = (q = "") => `${siteUrl()}/tasks${q}`;
 
 export const emailOf = (u: User) => u.email?.trim() || u.personalEmail?.trim() || null;
 // Bot recipient: open_id from the last Lark sign-in, emails only as a fallback.
-export const recipientOf = (u: User) => ({ personId: u.id, emails: [u.personalEmail ?? "", u.email ?? ""] });
+export const recipientOf = (u: User) => ({ personId: u.id, name: u.name, emails: [u.personalEmail ?? "", u.email ?? ""] });
 
 function storeName(d: Data, id: string | null) {
   if (!id) return N.noStore;
@@ -68,20 +72,20 @@ export function assignCard(d: Data, assigner: User, tasks: Adhoc[], test = false
   let intro: string;
   if (tasks.length === 1) {
     intro = fill(N.assignIntro, { who, name });
-    lines.push(`${N.store}: ${storeName(d, first.storeId)}`, `${N.day}: ${dmy(first.day)}`, `${N.slot}: ${slot(first)}`);
-    lines.push(`${N.level}: ${levelLabel(first.level)}`);
+    lines.push(`${N.store}: ${b(storeName(d, first.storeId))}`, `${N.day}: ${b(dmy(first.day))}`, `${N.slot}: ${b(slot(first))}`);
+    lines.push(`${N.level}: ${b(levelLabel(first.level))}`);
     if (first.goal) lines.push(`${N.goal}: ${plain(first.goal)}`);
   } else {
     intro = fill(N.assignIntroMany, { who, n: tasks.length, name });
-    for (const a of tasks) lines.push(`${storeName(d, a.storeId)} · ${dmy(a.day)} · ${slot(a)}`);
-    lines.push(`${N.level}: ${levelLabel(first.level)}`);
+    for (const a of tasks) lines.push(`${b(storeName(d, a.storeId))} · ${dmy(a.day)} · ${b(slot(a))}`);
+    lines.push(`${N.level}: ${b(levelLabel(first.level))}`);
     if (first.goal) lines.push(`${N.goal}: ${plain(first.goal)}`);
   }
   const waiting = tasks.some((a) => a.start === null);
   return card({
     color: "blue",
     title: (test ? N.testTag : "") + (tasks.length === 1 ? N.assignTitle : fill(N.assignTitleMany, { n: tasks.length })),
-    body: `${intro}\n${bullets(lines)}\n\n${waiting ? N.assignWaiting : N.assignInList}`,
+    body: `${greet()}${intro}\n${bullets(lines)}\n\n${waiting ? N.assignWaiting : N.assignInList}`,
     button: { text: N.assignButton, url: tasksUrl(first.day !== vnNow().day ? `?d=${first.day}` : "") },
   });
 }
@@ -136,19 +140,19 @@ function planCard(p: Person, day: string, target: number, warn: number, test: bo
   return card({
     color: "orange",
     title: (test ? N.testTag : "") + N.planTitle,
-    body: `${fill(N.planIntro, { day: dayLabel(day), n: s.n, plan: pt(s.plan), target })}\n${bullets(lines)}\n\n${s.plan > warn ? `${fill(N.planOver, { warn })}\n` : ""}${N.planAsk}`,
+    body: `${greet()}${fill(N.planIntro, { day: dayLabel(day), n: s.n, plan: pt(s.plan), target })}\n${bullets(lines)}\n\n${s.plan > warn ? `${fill(N.planOver, { warn })}\n` : ""}${N.planAsk}`,
     button: { text: N.planButton, url: tasksUrl() },
   });
 }
 
-function hourCard(d: Data, items: TaskItem[], hour: number, test: boolean) {
+function hourCard(d: Data, items: TaskItem[], due: number, test: boolean) {
   const max = 8;
-  const lines = items.slice(0, max).map((x) => `${hm(x.start!)}–${hm(x.start! + x.dur)} · ${plain(x.name)} · ${storeName(d, x.storeId)} · ${pt(x.pts)} P`);
+  const lines = items.slice(0, max).map((x) => `${b(`${hm(x.start!)}–${hm(x.start! + x.dur)}`)} · ${plain(x.name)} · ${storeName(d, x.storeId)} · ${b(`${pt(x.pts)} P`)}`);
   if (items.length > max) lines.push(fill(N.hourMore, { n: items.length - max }));
   return card({
     color: "orange",
-    title: (test ? N.testTag : "") + fill(N.hourTitle, { n: items.length, from: hm(hour * 60), to: hm(hour * 60 + 60) }),
-    body: `${N.hourIntro}\n${bullets(lines)}\n\n${N.hourAsk}`,
+    title: (test ? N.testTag : "") + fill(N.hourTitle, { n: items.length, due: hm(due) }),
+    body: `${greet()}${fill(N.hourIntro, { due: hm(due) })}\n${bullets(lines)}\n\n${fill(N.hourAsk, { due: hm(due) })}`,
     button: { text: N.hourButton, url: tasksUrl() },
   });
 }
@@ -164,7 +168,7 @@ function outCard(p: Person, day: string, target: number, test: boolean) {
   return card({
     color: "yellow",
     title: (test ? N.testTag : "") + N.outTitle,
-    body: `${fill(N.outIntro, { done: s.done, n: s.n, earned: pt(s.earned), target })}${lines.length ? `\n${bullets(lines)}` : ""}\n\n${N.outAsk}`,
+    body: `${greet()}${fill(N.outIntro, { done: s.done, n: s.n, earned: pt(s.earned), target })}${lines.length ? `\n${bullets(lines)}` : ""}\n\n${N.outAsk}`,
     button: { text: N.outButton, url: tasksUrl() },
   });
 }
@@ -179,8 +183,8 @@ function summaryCard(d: Data, leader: User, people: Person[], day: string, targe
   const late = sums.filter(({ s }) => s.late > 0).sort((a, b) => b.s.late - a.s.late);
   const open = team.filter((p) => !p.planned || !p.out);
   const lines = [fill(N.sumHit, { target, n: sums.length - below.length })];
-  if (below.length) lines.push(fill(N.sumBelow, { list: list(below.map(({ p, s }) => `${plain(p.user.name)} ${pt(s.earned)}/${target} P`)) }));
-  if (late.length) lines.push(fill(N.sumLate, { list: list(late.map(({ p, s }) => `${plain(p.user.name)} (${fill(N.sumLateCount, { n: s.late })})`)) }));
+  if (below.length) lines.push(fill(N.sumBelow, { list: list(below.map(({ p, s }) => `${b(plain(p.user.name))} ${pt(s.earned)}/${target} P`)) }));
+  if (late.length) lines.push(fill(N.sumLate, { list: list(late.map(({ p, s }) => `${b(plain(p.user.name))} (${fill(N.sumLateCount, { n: s.late })})`)) }));
   if (open.length) lines.push(fill(N.sumOpen, { list: list(open.map((p) => plain(p.user.name)), 8) }));
   const given = people.flatMap((p) => p.list.filter((x) => x.assignedBy === leader.id));
   if (given.length) lines.push(fill(N.sumAssigned, { done: given.filter((x) => x.status === "done").length, n: given.length, late: given.filter((x) => x.late).length }));
@@ -189,7 +193,7 @@ function summaryCard(d: Data, leader: User, people: Person[], day: string, targe
     card: card({
       color: "green",
       title: (test ? N.testTag : "") + fill(N.sumTitle, { day: dayLabel(day) }),
-      body: `${fill(N.sumTeam, { earned: pt(tot.earned), plan: pt(tot.plan), done: tot.done, n: tot.n, out: team.filter((p) => p.out).length, people: team.length })}\n${bullets(lines)}`,
+      body: `${greet()}${fill(N.sumTeam, { earned: pt(tot.earned), plan: pt(tot.plan), done: tot.done, n: tot.n, out: team.filter((p) => p.out).length, people: team.length })}\n${bullets(lines)}`,
       button: { text: N.sumButton, url: tasksUrl("?v=team") },
     }),
   };
@@ -197,7 +201,7 @@ function summaryCard(d: Data, leader: User, people: Person[], day: string, targe
 
 // Runs one scheduled kind for everyone (cron), or for one person ignoring the send
 // conditions (test button). `hour` defaults to the current Vietnam hour.
-export async function runSlot(slot: Slot, opts: { only?: string; test?: boolean; hour?: number } = {}) {
+export async function runSlot(slot: Slot, opts: { only?: string; test?: boolean } = {}) {
   const o = outcome();
   const { day, minute } = vnNow();
   if (!opts.test && !isWorkday(day)) return { ...o, note: "not a working day" };
@@ -216,7 +220,8 @@ export async function runSlot(slot: Slot, opts: { only?: string; test?: boolean;
     return o;
   }
 
-  const hour = opts.hour ?? Math.floor(minute / 60);
+  // The coming full hour: 8:50 -> tasks due 9:00, 13:50 -> tasks due 14:00.
+  const comingDue = (Math.floor(minute / 60) + 1) * 60;
   for (const p of people) {
     if (!p.list.length && !test) continue;
     if (slot === "plan") {
@@ -226,16 +231,13 @@ export async function runSlot(slot: Slot, opts: { only?: string; test?: boolean;
       if (p.out && !test) o.skipped++;
       else await deliver(o, p.user, outCard(p, day, target, test));
     } else {
-      const open = (h: number) => p.list.filter((x) => x.start !== null && x.start >= h * 60 && x.start < h * 60 + 60 && x.status !== "done");
-      let h = hour;
-      // A test outside working hours shows the first hour that still has open tasks.
-      if (test && !open(h).length) {
-        const starts = p.list.filter((x) => x.start !== null && x.status !== "done").map((x) => x.start!);
-        if (starts.length) h = Math.floor(Math.min(...starts) / 60);
-      }
-      const items = open(h);
+      const open = (due: number) => p.list.filter((x) => x.due === due && x.status !== "done");
+      let due = comingDue;
+      // A test with nothing due in the coming hour shows the first deadline that still has open tasks.
+      if (test && !open(due).length) due = Math.min(...p.list.filter((x) => x.due !== null && x.status !== "done").map((x) => x.due!), comingDue);
+      const items = open(due);
       if (!items.length && !test) o.skipped++;
-      else await deliver(o, p.user, hourCard(d, items, h, test));
+      else await deliver(o, p.user, hourCard(d, items, due, test));
     }
   }
   return o;

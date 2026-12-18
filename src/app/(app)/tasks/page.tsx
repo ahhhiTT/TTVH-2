@@ -81,7 +81,9 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
           earned: s.earned,
           n: s.n,
           done: s.done,
+          doneLate: list.filter((x) => x.status === "done" && x.lateReason).length,
           late: s.late,
+          latePts: list.filter((x) => x.late && x.status !== "done").reduce((a, x) => a + x.pts, 0),
           // Fields only the leader view shows stay empty for staff.
           waiting: leader ? s.waiting : 0,
           load: leader ? s.load : 0,

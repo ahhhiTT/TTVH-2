@@ -107,10 +107,28 @@ export function TaskList(p: Props) {
         return LEVEL_LABEL[x.level];
       case "source":
         return x.src === "self" || x.src === "paste" || (x.src === "moved" && x.own) ? t.sourceOwn : t.sourceGiven;
-      case "time":
-        return x.start === null ? t.timeNone : x.start < 720 ? t.timeMorning : x.start < DAY_END ? t.timeAfternoon : t.timeAfter;
+      // Grouped by deadline (end rounded up to the hour); a merged row goes by its earliest.
+      case "time": {
+        const dues = r.items.map((i) => i.due).filter((v): v is number => v !== null);
+        return dues.length ? fill(t.dueAt, { t: hm(Math.min(...dues)) }) : t.timeNone;
+      }
     }
   };
+
+  // Group order comes from the whole day, done tasks included, so ticking a task never
+  // moves its group: the next task of the same group simply takes its place.
+  const order = useMemo(() => {
+    const m = new Map<string, number>();
+    const all = toRows(p.list, !dims.includes("store"));
+    const dueMin = (r: Row) => Math.min(1e5, ...r.items.map((i) => i.due ?? 1e5));
+    const sorted = dims.includes("time") ? [...all].sort((a, b) => dueMin(a) - dueMin(b)) : all;
+    for (const d of DIMS) sorted.forEach((r) => {
+      const k = `${d}|${dimValue(d, r)}`;
+      if (!m.has(k)) m.set(k, m.size);
+    });
+    return m;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.list, dims]);
 
   const render = (rs: Row[], level: number, path: string, mode: "late" | "plain"): React.ReactNode => {
     if (level >= dims.length)
@@ -121,7 +139,7 @@ export function TaskList(p: Props) {
       const k = dimValue(d, r);
       groups.set(k, [...(groups.get(k) ?? []), r]);
     }
-    return [...groups.entries()].map(([k, list]) => {
+    return [...groups.entries()].sort((a, b) => (order.get(`${d}|${a[0]}`) ?? 1e9) - (order.get(`${d}|${b[0]}`) ?? 1e9)).map(([k, list]) => {
       const id = `${path}/${k}`;
       const isClosed = closed.has(id);
       return (
@@ -157,7 +175,7 @@ export function TaskList(p: Props) {
     const keys = r.items.map((i) => i.key);
     const isDone = r.status === "done";
     const st = x.storeId ? storeOf.get(x.storeId) : undefined;
-    const lateEnd = Math.min(...r.items.filter((i) => i.late).map((i) => i.end ?? 0));
+    const lateEnd = Math.min(...r.items.filter((i) => i.late).map((i) => i.due ?? 0));
     const reason = r.items.find((i) => i.lateReason)?.lateReason;
     const src =
       x.src === "assigned"
