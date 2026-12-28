@@ -178,7 +178,7 @@ export function buildDay({ day, today, now, settings, templates, state }: BuildI
     t.status = m?.status ?? "todo";
     t.lateReason = m?.lateReason ?? null;
     t.lateLabel = m?.lateLabel ?? null;
-    t.due = t.end === null ? null : dueOf(t.end);
+    t.due = t.end === null ? null : dueOf(t.end, t.start ?? t.end);
     t.late = t.status !== "done" && t.due !== null && (day < today || (day === today && t.due <= now));
   }
   return list.sort((a, b) => (a.start ?? 9999) - (b.start ?? 9999));
