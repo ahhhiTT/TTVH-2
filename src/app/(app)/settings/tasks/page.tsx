@@ -9,6 +9,7 @@ import { getI18n, requireUser } from "@/lib/session";
 import { botConfigured } from "@/lib/lark-bot";
 import { loadDefaults, saveFactors, saveSettings, saveTemplates, testNotify } from "@/lib/tasks/admin-actions";
 import { emailOf } from "@/lib/tasks/notify";
+import { dmy } from "@/lib/tasks/time";
 import { loadConfig } from "@/lib/tasks/store";
 import { hm } from "@/lib/tasks/time";
 
@@ -213,6 +214,11 @@ export default async function TaskCatalogPage({ searchParams }: { searchParams: 
                 </tbody>
               </table>
             </div>
+            <label className="grid max-w-md gap-1.5 text-[13px] font-medium text-ink">
+              {A.holidays}
+              <textarea name="holidays" rows={6} defaultValue={cfg.settings.holidays.map(dmy).join("\n")} className={cx(input, "h-auto py-2 font-mono")} placeholder="01/01/2027" />
+              <span className="text-xs font-normal text-body">{A.holidaysHelp}</span>
+            </label>
             <div>
               <button className={buttonPrimary} disabled={!canWrite}>
                 {A.save}
