@@ -312,11 +312,11 @@ export async function reviewLateMark(personId: string, key: string, kind: LateKi
   if (error) throw new Error(error.message);
 }
 
-// Late reasons not reviewed yet, for the people a leader sees.
+// Late ticks not classified yet (objective / personal), for the people a leader sees.
 export async function loadLateToReview(personIds: string[], from: string, to: string): Promise<Mark[]> {
   if (!personIds.length) return [];
   const db = supabase();
-  if (!db) return [...mem().marks.values()].filter((m) => personIds.includes(m.personId) && m.day >= from && m.day <= to && m.status === "done" && m.lateReason && !m.lateKind);
+  if (!db) return [...mem().marks.values()].filter((m) => personIds.includes(m.personId) && m.day >= from && m.day <= to && m.status === "done" && m.lateLabel && !m.lateKind);
   const { data, error } = await db
     .from("tk_marks")
     .select("*")
@@ -324,7 +324,7 @@ export async function loadLateToReview(personIds: string[], from: string, to: st
     .gte("day", from)
     .lte("day", to)
     .eq("status", "done")
-    .not("late_reason", "is", null)
+    .not("late_label", "is", null) // every task ticked after its deadline (a reason is optional now)
     .is("late_kind", null)
     .order("day", { ascending: false })
     .limit(300);

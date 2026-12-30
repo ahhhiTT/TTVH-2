@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { NewTask } from "@/lib/tasks/actions";
 import { AD_HOC_GROUPS, ALL_STORES, DAY_END, DAY_START, dueOf, END_OF_DAY, GROUP_LEARNING, GROUP_MEETING } from "@/lib/tasks/catalog";
 import { levelFromMinutes } from "@/lib/tasks/engine";
-import { dmy, hm, hmDue, isWorkday, lateLabel, nextWorkday } from "@/lib/tasks/time";
+import { dmy, hm, hmDue, isWorkday, nextWorkday } from "@/lib/tasks/time";
 import type { Level, LevelCode, StoreRef, Suggestion, TaskItem } from "@/lib/tasks/types";
 import { buttonPrimary, buttonSecondary, cx } from "../ui";
 import { fill, LateMark, LEVEL_LABEL, pts, type T } from "./parts";
@@ -39,56 +39,6 @@ function Modal({ title, sub, onClose, children, footer, wide }: { title: string;
 const Err = ({ show, t }: { show: boolean; t: T }) => (show ? <span className="text-xs font-medium text-error" role="alert">{t.required}</span> : null);
 const Req = () => <span className="text-error">*</span>;
 
-export function LateDialog({ t, items, day, today, now, onClose, onSubmit }: { t: T; items: TaskItem[]; day: string; today: string; now: number; onClose: () => void; onSubmit: (reason: string) => void }) {
-  const [reason, setReason] = useState("");
-  const [err, setErr] = useState(false);
-  const late = items.filter((i) => i.late);
-  const end = Math.min(...late.map((i) => i.due ?? 0));
-  const by = day < today ? fill(t.lateFrom, { d: dmy(day) }) : lateLabel(Math.max(1, now - end));
-  const submit = () => (reason.trim().length < 5 ? setErr(true) : onSubmit(reason.trim()));
-  return (
-    <Modal
-      title={t.lateTitle}
-      onClose={onClose}
-      sub={
-        <>
-          <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
-            <span className="text-error"><LateMark /></span>
-            {items[0].name}
-            {items.length > 1 && ` (${items.length})`}
-          </span>
-          <br />
-          {fill(t.lateText, { end: hmDue(end), t: by })}
-        </>
-      }
-      footer={
-        <>
-          <button className={buttonSecondary} onClick={onClose}>{t.cancel}</button>
-          <button className={buttonPrimary} onClick={submit}>{t.lateSubmit}</button>
-        </>
-      }
-    >
-      <label className={label}>
-        <span>{t.lateReason} <Req /></span>
-        <textarea
-          rows={3}
-          value={reason}
-          onChange={(e) => { setReason(e.target.value); setErr(false); }}
-          aria-invalid={err}
-          className={cx(field, "h-auto py-2", err && "border-error")}
-        />
-        {err && <span className="text-xs font-medium text-error" role="alert">{t.lateMin}</span>}
-      </label>
-      <div className="mt-2 flex flex-wrap gap-1.5">
-        {t.lateQuick.map((q) => (
-          <button key={q} type="button" className="rounded-full border border-hairline-strong px-2.5 py-1 text-xs text-ink hover:bg-canvas-soft" onClick={() => { setReason((r) => (r.trim() ? `${r.trim()}; ${q}` : q)); setErr(false); }}>
-            {q}
-          </button>
-        ))}
-      </div>
-    </Modal>
-  );
-}
 
 export function PlanDialog({ t, day, issues, onClose, onAutofit, onConfirm }: { t: T; day: string; issues: { gaps: [number, number][]; waiting: number; overload: number | null; after: number; freeMinutes: number }; onClose: () => void; onAutofit: () => void; onConfirm: () => void }) {
   const items: ReactNode[] = [];

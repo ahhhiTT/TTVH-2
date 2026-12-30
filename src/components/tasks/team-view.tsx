@@ -175,8 +175,7 @@ export function TeamView(p: {
                   <div className="mt-0.5 inline-flex items-start gap-1 text-warning">
                     <LateMark size={8} />
                     <span>
-                      {r.label && <span className="tabular">{r.label} · </span>}
-                      {r.reason}
+                      {[r.label, r.reason].filter(Boolean).join(" · ")}
                     </span>
                   </div>
                 </div>
