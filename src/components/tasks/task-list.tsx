@@ -47,7 +47,7 @@ function toRows(list: TaskItem[], merge: boolean): Row[] {
   for (const r of out) {
     if (r.items.length < 2) continue;
     const ss = r.items.map((i) => i.status);
-    r.status = ss.every((x) => x === "done") ? "done" : ss.includes("blocked") ? "blocked" : ss.some((x) => x === "doing" || x === "done") ? "doing" : "todo";
+    r.status = ss.every((x) => x === "na") ? "na" : ss.every((x) => x === "done" || x === "na") ? "done" : ss.includes("blocked") ? "blocked" : ss.some((x) => x === "doing" || x === "done") ? "doing" : "todo";
     r.late = r.items.some((i) => i.late);
   }
   return out;
@@ -68,6 +68,8 @@ type Props = {
   onStatus: (keys: string[], status: TaskStatus) => void;
   onTime: (items: { adhocId: number; start: number | null }[]) => void;
   onMove: (item: TaskItem) => void;
+  onDelegate?: (item: TaskItem) => void;
+  canDelegate?: (item: TaskItem) => boolean;
   onDelete: (item: TaskItem, scope: "day" | "series") => void;
   onReopen: () => void;
   onNew: () => void;
@@ -91,9 +93,11 @@ export function TaskList(p: Props) {
     const text = `${r.head.name} ${r.items.map((i) => (i.storeId ? (storeOf.get(i.storeId)?.label ?? "") : "")).join(" ")}`.toLowerCase();
     return text.includes(q.toLowerCase());
   });
-  const late = rows.filter((r) => r.late && r.status !== "done");
-  const done = rows.filter((r) => r.status === "done");
-  const rest = rows.filter((r) => r.status !== "done" && !r.late);
+  // Không áp dụng sits with the finished tasks.
+  const fin = (r: Row) => r.status === "done" || r.status === "na";
+  const late = rows.filter((r) => r.late && !fin(r));
+  const done = rows.filter(fin);
+  const rest = rows.filter((r) => !fin(r) && !r.late);
   const sumPts = (rs: Row[]) => pts(rs.reduce((a, r) => a + r.pts, 0));
 
   const dimValue = (d: Dim, r: Row): string => {
@@ -173,7 +177,8 @@ export function TaskList(p: Props) {
     const x = r.head;
     const merged = r.items.length > 1;
     const keys = r.items.map((i) => i.key);
-    const isDone = r.status === "done";
+    const isDone = r.status === "done" || r.status === "na";
+    const naReason = r.items.find((i) => i.naReason)?.naReason;
     const st = x.storeId ? storeOf.get(x.storeId) : undefined;
     const lateEnd = Math.min(...r.items.filter((i) => i.late).map((i) => i.due ?? 0));
     const reason = r.items.find((i) => i.lateReason)?.lateReason;
@@ -199,16 +204,16 @@ export function TaskList(p: Props) {
         {merged && r.items.slice(1).map((i) => <span key={i.key} id={`r-${i.key}`} className="sr-only" />)}
         {merged ? (
           <span className={cx("tabular grid h-5 min-w-5 place-items-center rounded-md px-1 text-[10.5px] font-bold", isDone ? "bg-success text-canvas" : "bg-surface-strong text-body")} title={t.mergedHint}>
-            {isDone ? <CheckMark size={11} /> : `${r.items.filter((i) => i.status === "done").length}/${r.items.length}`}
+            {r.status === "na" ? <StatusShape status="na" size={11} /> : isDone ? <CheckMark size={11} /> : `${r.items.filter((i) => i.status === "done").length}/${r.items.length}`}
           </span>
         ) : (
           <button
             disabled={p.locked}
             aria-label={isDone ? t.untickAria : t.tickAria}
             onClick={(e) => p.onTick(keys, { x: e.clientX, y: e.clientY })}
-            className={cx("grid size-5 place-items-center rounded-md border-[1.5px] transition-colors", isDone ? "border-success bg-success text-canvas" : "border-hairline-strong bg-canvas hover:border-success")}
+            className={cx("grid size-5 place-items-center rounded-md border-[1.5px] transition-colors", r.status === "na" ? "border-hairline-strong bg-surface-strong text-muted" : isDone ? "border-success bg-success text-canvas" : "border-hairline-strong bg-canvas hover:border-success")}
           >
-            {isDone && <CheckMark size={11} />}
+            {r.status === "na" ? <StatusShape status="na" size={11} /> : isDone && <CheckMark size={11} />}
           </button>
         )}
         <div className="flex min-w-0 flex-wrap items-center gap-x-3.5 gap-y-0.5">
@@ -280,10 +285,17 @@ export function TaskList(p: Props) {
               {x.level === "LARK" ? fill(t.minutes, { n: x.dur }) : LEVEL_LABEL[x.level]}
             </span>
             {src && <span>{src}</span>}
+            {x.delegatedFrom && <span>{fill(t.fromPic, { name: p.names[x.delegatedFrom] ?? "" })}</span>}
+            {naReason && (
+              <span className="inline-flex items-center gap-1 text-muted" title={naReason}>
+                <StatusShape status="na" size={9} />
+                {t.naTag}: {naReason.length > 40 ? `${naReason.slice(0, 40)}…` : naReason}
+              </span>
+            )}
             {reason && (
               <span className="inline-flex items-center gap-1 text-warning" title={fill(t.lateReasonOf, { r: reason })}>
                 <LateMark size={8} />
-                {t.doneLate}: {reason.length > 40 ? `${reason.slice(0, 40)}…` : reason}
+                {r.items.some((i) => i.lateKind === "objective") ? t.lateObjective : t.doneLate}: {reason.length > 40 ? `${reason.slice(0, 40)}…` : reason}
               </span>
             )}
           </div>
@@ -296,9 +308,9 @@ export function TaskList(p: Props) {
               aria-label={t.statusFilter}
               value={r.status}
               onChange={(e) => p.onStatus(keys, e.target.value as TaskStatus)}
-              className="h-7 max-w-28 rounded-full border border-hairline-strong bg-canvas px-2 text-xs font-medium text-ink"
+              className="h-7 max-w-32 rounded-full border border-hairline-strong bg-canvas px-2 text-xs font-medium text-ink"
             >
-              {(["todo", "doing", "blocked", "done"] as const)
+              {(["todo", "doing", "blocked", "done", "na"] as const)
                 .filter((s) => !merged || s !== "done" || isDone)
                 .map((s) => (
                   <option key={s} value={s}>
@@ -307,6 +319,12 @@ export function TaskList(p: Props) {
                 ))}
             </select>
           </span>
+          {!p.locked && !isDone && !merged && p.onDelegate && p.canDelegate?.(x) && (
+            <button className="inline-flex h-7 items-center gap-1 rounded-full border border-hairline-strong px-2 text-xs font-medium text-ink hover:bg-canvas-soft" onClick={() => p.onDelegate!(x)} aria-label={t.delegate}>
+              <span aria-hidden>→</span>
+              <span className="hidden sm:inline">{t.delegate}</span>
+            </button>
+          )}
           {!p.locked && !isDone && x.adhocId !== null && (
             <button className="inline-flex h-7 items-center gap-1 rounded-full border border-hairline-strong px-2 text-xs font-medium text-ink hover:bg-canvas-soft" onClick={() => p.onMove(x)} aria-label={t.moveDay}>
               <CalendarGlyph size={13} />

@@ -7,7 +7,7 @@ import "server-only";
 import { supabase } from "../db/supabase";
 import { DEFAULT_SETTINGS, DEFAULT_SUGGESTIONS, DEFAULT_TEMPLATES } from "./catalog";
 import { setHolidays } from "./time";
-import type { Adhoc, DayState, LevelCode, Mark, Move, Settings, Suggestion, TaskStatus, Template } from "./types";
+import type { Adhoc, DayState, Delegation, LateKind, LevelCode, Mark, Move, Settings, Suggestion, TaskStatus, Template } from "./types";
 
 export interface TaskConfig {
   settings: Settings;
@@ -23,6 +23,7 @@ export interface TaskState {
   adhoc: Adhoc[];
   days: DayState[];
   moves: Move[];
+  delegations?: Delegation[];
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -46,6 +47,18 @@ const toMark = (r: any): Mark => ({
   doneAt: r.done_at ?? null,
   lateReason: r.late_reason ?? null,
   lateLabel: r.late_label ?? null,
+  naReason: r.na_reason ?? null,
+  lateKind: r.late_kind ?? null,
+});
+const toDelegation = (r: any): Delegation => ({
+  id: Number(r.id),
+  storeId: r.store_id,
+  templateId: r.template_id,
+  fromPerson: r.from_person,
+  toPerson: r.to_person,
+  validFrom: String(r.valid_from),
+  validTo: r.valid_to ? String(r.valid_to) : null,
+  note: r.note ?? null,
 });
 const toAdhoc = (r: any): Adhoc => ({
   id: Number(r.id),
@@ -99,6 +112,7 @@ export const adhocRow = (a: Partial<Adhoc>) => {
 
 // ---------- in-memory store (local sample only) ----------
 interface Mem {
+  delegations?: (Delegation & { archived?: boolean })[];
   marks: Map<string, Mark>;
   adhoc: Adhoc[];
   days: Map<string, DayState>;
@@ -164,8 +178,20 @@ export async function loadState(personIds: string[], from: string, to: string): 
       adhoc: m.adhoc.filter((a) => ids.has(a.personId) && !a.archivedAt && a.day <= to && (a.day >= from || a.repeat !== "none")),
       days: [...m.days.values()].filter((x) => ids.has(x.personId) && x.day >= from && x.day <= to),
       moves: m.moves.filter((x) => ids.has(x.personId) && !x.undone && x.fromDay >= from && x.fromDay <= to),
+      delegations: (m.delegations ?? []).filter((x) => !x.archived && (ids.has(x.fromPerson) || ids.has(x.toPerson)) && x.validFrom <= to && (x.validTo === null || x.validTo >= from)),
     };
   }
+  const list = personIds.join(",");
+  const dl = await db
+    .from("tk_delegations")
+    .select("*")
+    .is("archived_at", null)
+    .or(`from_person.in.(${list}),to_person.in.(${list})`)
+    .lte("valid_from", to)
+    .limit(5000);
+  // Before schema_v2.sql has run there is no tk_delegations: no hand-overs.
+  if (dl.error && !missingTable(dl.error)) throw new Error(`tasks delegations: ${dl.error.message}`);
+  const delegations = dl.error ? [] : (dl.data ?? []).map(toDelegation).filter((x) => x.validTo === null || x.validTo >= from);
   const [mk, ad, dy, mv] = await Promise.all([
     db.from("tk_marks").select("*").in("person_id", personIds).gte("day", from).lte("day", to).limit(20000),
     db
@@ -186,6 +212,7 @@ export async function loadState(personIds: string[], from: string, to: string): 
     adhoc: (ad.data ?? []).map(toAdhoc),
     days: (dy.data ?? []).map(toDay),
     moves: (mv.data ?? []).map((r: any) => ({ personId: r.person_id, key: r.task_key, fromDay: String(r.from_day), toDay: String(r.to_day), reason: r.reason })),
+    delegations,
   };
 }
 
@@ -224,7 +251,7 @@ export async function getDay(personId: string, day: string): Promise<DayState | 
   return data ? toDay(data) : null;
 }
 
-export async function saveMarks(rows: { personId: string; key: string; day: string; status: TaskStatus; lateReason?: string | null; lateLabel?: string | null }[], actorId: string) {
+export async function saveMarks(rows: { personId: string; key: string; day: string; status: TaskStatus; lateReason?: string | null; lateLabel?: string | null; naReason?: string | null }[], actorId: string) {
   const db = supabase();
   const at = new Date().toISOString();
   if (!db) {
@@ -237,22 +264,109 @@ export async function saveMarks(rows: { personId: string; key: string; day: stri
         doneAt: r.status === "done" ? at : null,
         lateReason: r.status === "done" ? (r.lateReason ?? null) : null,
         lateLabel: r.status === "done" ? (r.lateLabel ?? null) : null,
+        naReason: r.status === "na" ? (r.naReason ?? null) : null,
+        lateKind: null,
       });
     return;
   }
-  const { error } = await db.from("tk_marks").upsert(
-    rows.map((r) => ({
-      person_id: r.personId,
-      task_key: r.key,
-      day: r.day,
-      status: r.status,
-      done_at: r.status === "done" ? at : null,
-      late_reason: r.status === "done" ? (r.lateReason ?? null) : null,
-      late_label: r.status === "done" ? (r.lateLabel ?? null) : null,
-      updated_by: actorId,
-      updated_at: at,
-    })),
-  );
+  const base = (r: (typeof rows)[number]) => ({
+    person_id: r.personId,
+    task_key: r.key,
+    day: r.day,
+    status: r.status,
+    done_at: r.status === "done" ? at : null,
+    late_reason: r.status === "done" ? (r.lateReason ?? null) : null,
+    late_label: r.status === "done" ? (r.lateLabel ?? null) : null,
+    updated_by: actorId,
+    updated_at: at,
+  });
+  // v2 columns (schema_v2.sql): a new tick clears an old review.
+  const { error } = await db.from("tk_marks").upsert(rows.map((r) => ({ ...base(r), na_reason: r.status === "na" ? (r.naReason ?? null) : null, late_kind: null, late_reviewed_by: null, late_reviewed_at: null })));
+  if (!error) return;
+  if (rows.some((r) => r.status === "na") || !/na_reason|late_kind|PGRST204/.test(`${error.code} ${error.message}`)) throw new Error(error.message);
+  // Before schema_v2.sql has run: save without the v2 columns.
+  const retry = await db.from("tk_marks").upsert(rows.map(base));
+  if (retry.error) throw new Error(retry.error.message);
+}
+
+// Leader review of a late reason (schema_v2.sql).
+export async function reviewLateMark(personId: string, key: string, kind: LateKind, actorId: string) {
+  const db = supabase();
+  if (!db) {
+    const m = mem().marks.get(`${personId}|${key}`);
+    if (m) m.lateKind = kind;
+    return;
+  }
+  const { error } = await db
+    .from("tk_marks")
+    .update({ late_kind: kind, late_reviewed_by: actorId, late_reviewed_at: new Date().toISOString() })
+    .eq("person_id", personId)
+    .eq("task_key", key);
+  if (error) throw new Error(error.message);
+}
+
+// Late reasons not reviewed yet, for the people a leader sees.
+export async function loadLateToReview(personIds: string[], from: string, to: string): Promise<Mark[]> {
+  if (!personIds.length) return [];
+  const db = supabase();
+  if (!db) return [...mem().marks.values()].filter((m) => personIds.includes(m.personId) && m.day >= from && m.day <= to && m.status === "done" && m.lateReason && !m.lateKind);
+  const { data, error } = await db
+    .from("tk_marks")
+    .select("*")
+    .in("person_id", personIds)
+    .gte("day", from)
+    .lte("day", to)
+    .eq("status", "done")
+    .not("late_reason", "is", null)
+    .is("late_kind", null)
+    .order("day", { ascending: false })
+    .limit(300);
+  if (error) {
+    if (/late_kind/.test(error.message)) return [];
+    throw new Error(error.message);
+  }
+  return (data ?? []).map(toMark);
+}
+
+export async function insertDelegation(x: Omit<Delegation, "id">, actorId: string): Promise<Delegation> {
+  const db = supabase();
+  if (!db) {
+    const m = mem();
+    const row = { ...x, id: m.seq++ };
+    (m.delegations ??= []).push(row);
+    return row;
+  }
+  const { data, error } = await db
+    .from("tk_delegations")
+    .insert({ store_id: x.storeId, template_id: x.templateId, from_person: x.fromPerson, to_person: x.toPerson, valid_from: x.validFrom, valid_to: x.validTo, note: x.note, created_by: actorId })
+    .select("*")
+    .single();
+  if (error) throw new Error(error.message);
+  return toDelegation(data);
+}
+
+export async function getDelegation(id: number): Promise<Delegation | null> {
+  const db = supabase();
+  if (!db) return (mem().delegations ?? []).find((x) => x.id === id && !x.archived) ?? null;
+  const { data, error } = await db.from("tk_delegations").select("*").eq("id", id).is("archived_at", null).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? toDelegation(data) : null;
+}
+
+// Take a hand-over back from a day on: end it the day before, or archive it if it had not started.
+export async function endDelegation(id: number, fromDay: string, prevDay: string) {
+  const db = supabase();
+  if (!db) {
+    const x = (mem().delegations ?? []).find((y) => y.id === id);
+    if (!x) return;
+    if (x.validFrom >= fromDay) x.archived = true;
+    else x.validTo = prevDay;
+    return;
+  }
+  const cur = await getDelegation(id);
+  if (!cur) return;
+  const patch = cur.validFrom >= fromDay ? { archived_at: new Date().toISOString() } : { valid_to: prevDay };
+  const { error } = await db.from("tk_delegations").update(patch).eq("id", id);
   if (error) throw new Error(error.message);
 }
 

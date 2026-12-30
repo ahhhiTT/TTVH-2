@@ -7,7 +7,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getData } from "../data/dataset";
 import { supabase, writesEnabled } from "../db/supabase";
-import { canOpen } from "../rbac";
+import { canOpen, isLeader, visibleStoreIds } from "../rbac";
 import { getCurrentUser } from "../session";
 import { DEFAULT_SETTINGS, DEFAULT_SUGGESTIONS, DEFAULT_TEMPLATES } from "./catalog";
 import { dictionaries } from "../i18n/dictionaries";
@@ -22,7 +22,8 @@ const back = (tab: string, q: string) => `/settings/tasks?tab=${tab}&${q}`;
 
 async function guard(tab: string) {
   const user = await getCurrentUser();
-  if (!user || !canOpen(user, "settings")) redirect("/login");
+  // Factor H: leaders too (for the stores they see); everything else: the Director.
+  if (!user || !(canOpen(user, "settings") || (tab === "factors" && isLeader(user.role)))) redirect("/login");
   if (!writesEnabled()) redirect(back(tab, "err=readonly"));
   return { user, db: supabase()! };
 }
@@ -135,7 +136,9 @@ export async function saveFactors(formData: FormData) {
   const d = await getData();
   const rows: { store_id: string; h: number; updated_by: string }[] = [];
   const changes: Record<string, { from: number; to: number }> = {};
+  const vis = canOpen(user, "settings") ? null : visibleStoreIds(d, user);
   for (const s of d.listStores()) {
+    if (vis && !vis.has(s.id)) continue;
     const raw = String(formData.get(`h|${s.id}`) ?? "").trim().replace(",", ".");
     if (!raw) continue;
     const h = Number(raw);

@@ -40,7 +40,7 @@ export function PerfPanel(p: Props) {
       if (!has) return { d, earned: null, plan: null, late: 0, done: 0, doneLate: 0 };
       const l = d === p.day ? p.list : buildDay({ day: d, today: p.today, now: p.now, settings, templates: p.templates, state: p.state });
       const x = summarize(l);
-      const doneLate = l.filter((i) => i.status === "done" && i.lateReason).length;
+      const doneLate = l.filter((i) => i.status === "done" && i.lateReason && i.lateKind !== "objective").length;
       return { d, earned: x.earned, plan: x.plan, late: x.late + doneLate, done: x.done, doneLate };
     });
   }, [p.day, p.today, p.now, p.list, p.state, p.templates, settings]);
@@ -68,7 +68,7 @@ export function PerfPanel(p: Props) {
   // Late Points (past their time, not done) follow the earned arc in yellow.
   const latePts = p.list.filter((x) => x.late && x.status !== "done").reduce((a, x) => a + x.pts, 0);
   const lateRatio = Math.min(1 - ratio, latePts / target);
-  const doneLateN = p.list.filter((x) => x.status === "done" && x.lateReason).length;
+  const doneLateN = p.list.filter((x) => x.status === "done" && x.lateReason && x.lateKind !== "objective").length;
   const due = s.done + s.late;
   const onTimeDay = due ? (s.done - doneLateN) / due : null;
   const lateDay = due ? (doneLateN + s.late) / due : null;

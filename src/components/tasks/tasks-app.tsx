@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { checkOut, createTasks, deleteTask, moveTask, type NewTask, planDay, recallTask, reopenDay, type Result, setStatus, setTimes } from "@/lib/tasks/actions";
+import { checkOut, createTasks, delegateTask, deleteTask, moveTask, type NewTask, planDay, recallTask, reopenDay, type Result, revokeDelegation, reviewLate, setStatus, setTimes } from "@/lib/tasks/actions";
 import { DAY_END } from "@/lib/tasks/catalog";
 import { autoFit, buildDay, gaps, levelMinutes, summarize } from "@/lib/tasks/engine";
 import { addDays, dmy, isDoubleDay, isHoliday, isWorkday, nextWorkday, setHolidays, vnNow, weekday } from "@/lib/tasks/time";
@@ -11,7 +11,7 @@ import { cx, Notice } from "../ui";
 import type { Bundle } from "./bundle";
 import { DayCalendar } from "./day-calendar";
 import { DayFlow } from "./day-flow";
-import { CheckoutDialog, LateDialog, MoveDialog, NewTaskDialog, PasteDialog, PlanDialog } from "./dialogs";
+import { CheckoutDialog, DelegateDialog, LateDialog, MoveDialog, NaDialog, NewTaskDialog, PasteDialog, PlanDialog } from "./dialogs";
 import { MonthHeat } from "./month-heat";
 import { PerfPanel } from "./perf-panel";
 import { btn, fill, pts, type T } from "./parts";
@@ -22,6 +22,8 @@ import { TeamView } from "./team-view";
 type Dlg =
   | null
   | { kind: "late"; items: TaskItem[] }
+  | { kind: "na"; items: TaskItem[] }
+  | { kind: "delegate"; item: TaskItem }
   | { kind: "plan" }
   | { kind: "checkout" }
   | { kind: "move"; item: TaskItem }
@@ -57,9 +59,12 @@ export function TasksApp({ bundle, t }: { bundle: Bundle; t: T }) {
   const today = clock.day;
   const now = clock.minute;
   const state = useMemo(
-    () => ({ stores: data.stores, marks: data.marks, adhoc: data.adhoc, days: data.days, moves: data.moves }),
-    [data.stores, data.marks, data.adhoc, data.days, data.moves],
+    () => ({ personId: data.personId, stores: data.stores, marks: data.marks, adhoc: data.adhoc, days: data.days, moves: data.moves, delegations: data.delegations, supportStores: data.supportStores }),
+    [data.personId, data.stores, data.marks, data.adhoc, data.days, data.moves, data.delegations, data.supportStores],
   );
+  const allMyStores = useMemo(() => [...data.stores, ...data.supportStores.filter((s) => !data.stores.some((x) => x.id === s.id))], [data.stores, data.supportStores]);
+  // Hand-overs I made that are active on the day shown.
+  const handed = data.delegations.filter((x) => x.fromPerson === data.personId && x.validFrom <= day && (x.validTo === null || day <= x.validTo));
   const list = useMemo(
     () => buildDay({ day, today, now, settings: data.settings, templates: data.templates, state }),
     [day, today, now, data.settings, data.templates, state],
@@ -140,7 +145,16 @@ export function TasksApp({ bundle, t }: { bundle: Bundle; t: T }) {
   const withMarks = (keys: string[], status: TaskStatus, reason: string | null) => (b: Bundle): Bundle => {
     const set = new Set(keys);
     const rest = b.marks.filter((m) => !set.has(m.key));
-    const add: Mark[] = keys.map((key) => ({ personId: b.personId, key, day, status, doneAt: status === "done" ? new Date().toISOString() : null, lateReason: reason, lateLabel: null }));
+    const add: Mark[] = keys.map((key) => ({
+      personId: b.personId,
+      key,
+      day,
+      status,
+      doneAt: status === "done" ? new Date().toISOString() : null,
+      lateReason: status === "done" ? reason : null,
+      lateLabel: null,
+      naReason: status === "na" ? reason : null,
+    }));
     return { ...b, marks: [...rest, ...add] };
   };
   const applyStatus = (items: TaskItem[], status: TaskStatus, reason: string | null, at?: { x: number; y: number }) => {
@@ -151,7 +165,7 @@ export function TasksApp({ bundle, t }: { bundle: Bundle; t: T }) {
       celebrate(list, after, at);
     }
     setOpt({ base: bundle, data: next });
-    run(() => setStatus({ day, keys, status, lateReason: reason ?? undefined }));
+    run(() => setStatus({ day, keys, status, lateReason: status === "done" ? (reason ?? undefined) : undefined, naReason: status === "na" ? (reason ?? undefined) : undefined }));
   };
   const blocked = () => {
     if (checked) toast(t.lockedToast);
@@ -174,6 +188,7 @@ export function TasksApp({ bundle, t }: { bundle: Bundle; t: T }) {
       if (todo.some((i) => i.late)) return setDlg({ kind: "late", items: todo });
       return applyStatus(todo, "done", null);
     }
+    if (status === "na") return setDlg({ kind: "na", items });
     applyStatus(items, status, null);
   };
   const onTime = (items: { adhocId: number; start: number | null }[]) => {
@@ -348,6 +363,8 @@ export function TasksApp({ bundle, t }: { bundle: Bundle; t: T }) {
           team={data.team}
           limited={!data.leader}
           assigned={data.assigned ?? []}
+          lateQueue={data.lateQueue ?? []}
+          onReview={(personId, key, kind) => run(() => reviewLate({ personId, key, kind }))}
           settings={data.settings}
           onOpen={(id) => go({ v: "me", p: id === data.meId ? null : id })}
           onRecall={(id) => run(() => recallTask({ adhocId: id }))}
@@ -370,7 +387,7 @@ export function TasksApp({ bundle, t }: { bundle: Bundle; t: T }) {
           <DayFlow
             t={t}
             list={list}
-            stores={data.stores}
+            stores={allMyStores}
             summary={s}
             settings={data.settings}
             day={day}
@@ -445,11 +462,36 @@ export function TasksApp({ bundle, t }: { bundle: Bundle; t: T }) {
             onStatus={onStatus}
             onTime={onTime}
             onMove={onMove}
+            onDelegate={(item) => setDlg({ kind: "delegate", item })}
+            canDelegate={(item) => !data.readOnly && item.src === "std" && !item.delegatedFrom && (data.supports[item.storeId ?? ""]?.length ?? 0) > 0}
             onDelete={onDelete}
             onReopen={onReopen}
             onNew={() => setDlg({ kind: "new" })}
             onPaste={() => setDlg({ kind: "paste" })}
           />
+          {handed.length > 0 && (
+            <section className="enter mt-4 rounded-2xl border border-hairline-strong bg-canvas p-4 md:p-5">
+              <h3 className="mb-2 text-[15px] font-semibold text-ink">
+                {t.handedTitle} <span className="tabular text-body">({handed.length})</span>
+              </h3>
+              <ul className="grid gap-1.5">
+                {handed.map((x) => (
+                  <li key={x.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-panel px-3 py-2 text-[13px]">
+                    <span className="min-w-0 flex-1 truncate font-medium text-ink">{data.templates.find((tp) => tp.id === x.templateId)?.name ?? x.templateId}</span>
+                    <span className="text-body">{data.stores.find((s) => s.id === x.storeId)?.label ?? ""}</span>
+                    <span className="text-body">
+                      → <b className="text-ink">{data.names[x.toPerson] ?? ""}</b> · {x.validTo === null ? t.handedOngoing : t.handedToday}
+                    </span>
+                    {!data.readOnly && !locked && (
+                      <button className={cx("inline-flex", btn("secondary", "sm"))} onClick={() => run(() => revokeDelegation({ id: x.id, day }), () => toast(t.toastTakenBack))}>
+                        {t.takeBack}
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </>
       )}
 
@@ -476,6 +518,34 @@ export function TasksApp({ bundle, t }: { bundle: Bundle; t: T }) {
         </div>
       )}
 
+      {dlg?.kind === "na" && (
+        <NaDialog
+          t={t}
+          items={dlg.items}
+          onClose={() => setDlg(null)}
+          onSubmit={(reason) => {
+            setDlg(null);
+            applyStatus(dlg.items, "na", reason);
+          }}
+        />
+      )}
+      {dlg?.kind === "delegate" && (
+        <DelegateDialog
+          t={t}
+          item={dlg.item}
+          storeLabel={allMyStores.find((s) => s.id === dlg.item.storeId)?.label ?? ""}
+          supports={data.supports[dlg.item.storeId ?? ""] ?? []}
+          onClose={() => setDlg(null)}
+          onSubmit={(v) => {
+            const it = dlg.item;
+            setDlg(null);
+            run(
+              () => delegateTask({ day, storeId: it.storeId!, templateId: it.templateId!, toPerson: v.toPerson, ongoing: v.ongoing, note: v.note }),
+              () => toast(fill(t.toastDelegated, { name: data.names[v.toPerson] ?? (data.supports[it.storeId ?? ""] ?? []).find((u) => u.id === v.toPerson)?.name ?? "" })),
+            );
+          }}
+        />
+      )}
       {dlg?.kind === "late" && (
         <LateDialog
           t={t}

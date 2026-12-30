@@ -36,7 +36,9 @@ export interface Suggestion {
   applyH: boolean;
 }
 
-export type TaskStatus = "todo" | "doing" | "blocked" | "done";
+// "na" = Không áp dụng: out of the plan (no Point, never late), with a reason.
+export type TaskStatus = "todo" | "doing" | "blocked" | "done" | "na";
+export type LateKind = "objective" | "personal";
 
 export interface Mark {
   personId: string;
@@ -46,6 +48,20 @@ export interface Mark {
   doneAt: string | null;
   lateReason: string | null;
   lateLabel: string | null;
+  naReason?: string | null;
+  lateKind?: LateKind | null; // leader review of a late reason
+}
+
+// A Growth PIC hands a standard task of a store to the store's Growth Support.
+export interface Delegation {
+  id: number;
+  storeId: string;
+  templateId: string;
+  fromPerson: string;
+  toPerson: string;
+  validFrom: string;
+  validTo: string | null;
+  note: string | null;
 }
 
 export type AdhocSource = "self" | "assigned" | "paste" | "moved";
@@ -121,11 +137,19 @@ export interface TaskItem {
   late: boolean;
   lateReason: string | null;
   lateLabel: string | null;
+  naReason: string | null;
+  lateKind: LateKind | null;
+  delegatedFrom: string | null; // Growth PIC who handed this task to me
+  delegatedTo: string | null; // Growth Support I handed it to (shown on the PIC's day, out of their plan)
 }
 
 // Everything the engine needs to build one person's day.
 export interface PersonState {
+  personId?: string;
   stores: StoreRef[];
+  // Delegations touching this person; supportStores = stores of tasks handed to them.
+  delegations?: Delegation[];
+  supportStores?: StoreRef[];
   marks: Mark[];
   adhoc: Adhoc[];
   days: DayState[];

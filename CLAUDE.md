@@ -47,7 +47,10 @@ running Planning, Execution (checklist, SLA) and Report, plus career path / L&D.
   A date-based task on a non-working day moves to the working day before (D+1 follow-ups: the
   working day after). Only primary Growth PIC stores generate tasks. Days off (`Settings.holidays`, edited
   on `/settings/tasks`, default 1/1/2027) are not working days even on a double-day sale (`setHolidays`).
-  Factor H and Lark calendar sync are TBD. Catalogue is edited on `/settings/tasks`.
+  Factor H and Lark calendar sync are TBD. Catalogue is edited on `/settings/tasks`; leaders may edit factor H there for their stores.
+  Rules of 30/12/2026 (schema v2, `scripts/tasks/schema_v2.sql`): status "na" (Không áp dụng, reason required) leaves
+  the plan (no Point, never late); leaders review late reasons as objective (counted on time) or personal;
+  a Growth PIC hands a standard task to the store's Growth Support (`tk_delegations`, today or until taken back).
   Deadline (SLA) = task end rounded up to the next full hour (`dueOf`, 9:05 -> 10:00); tasks outside working hours
   (start before 8:00 or end after 17:30) are due 24:00. A task is late when not done by then. The list's "Khung giờ" grouping is by deadline.
   New tasks: store "all" (`ALL_STORES`) makes one task per Growth PIC store of each receiver; an
