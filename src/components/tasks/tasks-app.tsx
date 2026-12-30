@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { checkOut, createTasks, delegateTask, deleteTask, moveTask, type NewTask, planDay, recallTask, reopenDay, type Result, revokeDelegation, reviewLate, setStatus, setTimes } from "@/lib/tasks/actions";
 import { DAY_END } from "@/lib/tasks/catalog";
 import { autoFit, buildDay, gaps, levelMinutes, summarize } from "@/lib/tasks/engine";
-import { addDays, dmy, isDoubleDay, isWorkday, nextWorkday, vnNow, weekday } from "@/lib/tasks/time";
+import { addDays, dmy, isDoubleDay, isHoliday, isWorkday, nextWorkday, setHolidays, vnNow, weekday } from "@/lib/tasks/time";
 import type { Mark, TaskItem, TaskStatus } from "@/lib/tasks/types";
 import { cx, Notice } from "../ui";
 import type { Bundle } from "./bundle";
@@ -31,6 +31,8 @@ type Dlg =
   | { kind: "paste" };
 
 export function TasksApp({ bundle, t }: { bundle: Bundle; t: T }) {
+  // Days off for isWorkday() in the browser, from the server's settings.
+  setHolidays(bundle.settings.holidays);
   const router = useRouter();
   const [, startTransition] = useTransition();
   // Optimistic copy of the data, only valid for the server bundle it was made from.
@@ -268,7 +270,7 @@ export function TasksApp({ bundle, t }: { bundle: Bundle; t: T }) {
   const ratio = s.earned / data.settings.target;
   const tagline =
     day < today ? t.tagline.past : day > today ? t.tagline.future : ratio >= 1 ? t.tagline.reached : ratio >= 0.6 ? t.tagline.near : ratio >= 0.25 ? t.tagline.going : t.tagline.start;
-  const dayTag = isDoubleDay(day) ? (weekday(day) % 6 === 0 ? t.doubleDayWeekend : t.doubleDay) : !isWorkday(day) ? t.weekend : null;
+  const dayTag = isHoliday(day) ? t.holidayTag : isDoubleDay(day) ? (weekday(day) % 6 === 0 ? t.doubleDayWeekend : t.doubleDay) : !isWorkday(day) ? t.weekend : null;
   const firstName = data.personName.split(" ").pop();
 
   const streak = useMemo(() => {
