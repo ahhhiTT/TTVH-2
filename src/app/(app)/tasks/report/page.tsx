@@ -103,7 +103,7 @@ export default async function TasksReportPage({ searchParams }: { searchParams: 
             <table className="w-full min-w-[1080px]">
               <thead className="border-b border-hairline bg-panel">
                 <tr>
-                  {[R.colName, R.colData, R.colAvg, R.colPlanAvg, R.colHit, R.colDone, R.colNa, R.colOnTime, R.colLate, R.colPlan, R.colOut, R.colReasons].map((h) => (
+                  {[R.colName, R.colData, R.colAvg, R.colPlanAvg, R.colHit, R.colDone, R.colNa, R.colOnTime, R.colLate, R.colPlan, R.colOut].map((h) => (
                     <th key={h} className={th}>
                       {h}
                     </th>
@@ -129,9 +129,6 @@ export default async function TasksReportPage({ searchParams }: { searchParams: 
                     </td>
                     <td className={cx(td, "tabular")}>
                       {r.checkedOutDays}/{r.workdays}
-                    </td>
-                    <td className={cx(td, "max-w-[280px] truncate whitespace-normal text-xs text-body")} title={r.reasons.map((x) => `${x.text} (${x.n})`).join("\n")}>
-                      {r.reasons.map((x) => `${x.text} (${x.n})`).join(" · ")}
                     </td>
                   </tr>
                 ))}

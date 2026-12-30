@@ -182,6 +182,7 @@ export function TaskList(p: Props) {
     const st = x.storeId ? storeOf.get(x.storeId) : undefined;
     const lateEnd = Math.min(...r.items.filter((i) => i.late).map((i) => i.due ?? 0));
     const reason = r.items.find((i) => i.lateReason)?.lateReason;
+    const doneLateLabel = r.items.find((i) => i.status === "done" && i.lateLabel)?.lateLabel;
     const src =
       x.src === "lark"
         ? t.larkCal
@@ -294,10 +295,12 @@ export function TaskList(p: Props) {
                 {t.naTag}: {naReason.length > 40 ? `${naReason.slice(0, 40)}…` : naReason}
               </span>
             )}
-            {reason && (
-              <span className="inline-flex items-center gap-1 text-warning" title={fill(t.lateReasonOf, { r: reason })}>
+            {(doneLateLabel || reason) && (
+              <span className="inline-flex items-center gap-1 text-warning" title={reason ? fill(t.lateReasonOf, { r: reason }) : undefined}>
                 <LateMark size={8} />
-                {r.items.some((i) => i.lateKind === "objective") ? t.lateObjective : t.doneLate}: {reason.length > 40 ? `${reason.slice(0, 40)}…` : reason}
+                {r.items.some((i) => i.lateKind === "objective") ? t.lateObjective : t.doneLate}
+                {doneLateLabel ? ` ${doneLateLabel}` : ""}
+                {reason ? `: ${reason.length > 40 ? `${reason.slice(0, 40)}…` : reason}` : ""}
               </span>
             )}
           </div>

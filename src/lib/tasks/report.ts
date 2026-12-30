@@ -30,7 +30,6 @@ export interface ReportRow {
   late: number; // done late (not objective) + past their time and not done
   onTimeRate: number | null;
   lateRate: number | null;
-  reasons: { text: string; n: number }[]; // most frequent late reasons
 }
 
 export const MAX_DAYS = 62;
@@ -66,11 +65,9 @@ export async function computeReport(d: Data, people: User[], from: string, to: s
       late: 0,
       onTimeRate: null,
       lateRate: null,
-      reasons: [],
     };
     let earned = 0;
     let plan = 0;
-    const reasons = new Map<string, number>();
     for (const day of days) {
       const state = personState(d, cfg, st, u.id, day);
       const ds = state.days.find((x) => x.day === day);
@@ -87,11 +84,10 @@ export async function computeReport(d: Data, people: User[], from: string, to: s
       r.tasks += s.n;
       r.done += s.done;
       r.na += list.filter((x) => x.status === "na").length;
-      const doneLate = list.filter((x) => x.status === "done" && x.lateReason && x.lateKind !== "objective");
+      const doneLate = list.filter((x) => x.status === "done" && x.lateLabel && x.lateKind !== "objective");
       r.due += s.done + s.late;
       r.onTime += s.done - doneLate.length;
       r.late += doneLate.length + s.late;
-      for (const x of list) if (x.status === "done" && x.lateReason) reasons.set(x.lateReason.trim(), (reasons.get(x.lateReason.trim()) ?? 0) + 1);
     }
     if (r.dataDays) {
       r.avgPts = Math.round((earned / r.dataDays) * 10) / 10;
@@ -101,10 +97,7 @@ export async function computeReport(d: Data, people: User[], from: string, to: s
       r.onTimeRate = r.onTime / r.due;
       r.lateRate = r.late / r.due;
     }
-    r.reasons = [...reasons.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 3)
-      .map(([text, n]) => ({ text, n }));
+
     return r;
   });
   return { rows: rows.sort((a, b) => a.name.localeCompare(b.name)), target, days };
