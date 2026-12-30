@@ -10,9 +10,9 @@ export type T = Dictionary["tasks"];
 // Pill buttons without a display class, so callers can set inline-flex / hidden safely.
 export function btn(kind: "primary" | "secondary", size: "sm" | "md" | "icon" = "md") {
   return [
-    "items-center justify-center gap-1.5 rounded-full font-semibold transition-[background-color,transform] active:scale-[0.98] disabled:opacity-50",
+    "items-center justify-center gap-1.5 rounded-full font-semibold transition-[background-color,border-color,transform,box-shadow] duration-150 active:scale-[0.97] disabled:opacity-50",
     size === "sm" ? "h-9 px-3 text-[13px]" : size === "icon" ? "size-9 shrink-0" : "h-10 px-4 text-sm",
-    kind === "primary" ? "bg-primary text-on-primary hover:bg-primary-active" : "border border-hairline-strong bg-canvas text-ink hover:bg-canvas-soft",
+    kind === "primary" ? "bg-primary text-on-primary hover:bg-primary-active hover:shadow-[0_6px_16px_var(--shadow-hover)]" : "border border-hairline-strong bg-canvas text-ink hover:border-ink/30 hover:bg-canvas-soft",
   ].join(" ");
 }
 

@@ -81,7 +81,7 @@ export function PerfPanel(p: Props) {
       <div className="grid gap-5 lg:grid-cols-[180px_minmax(0,1fr)_minmax(0,0.9fr)]">
         {/* Today */}
         <div className="flex flex-col items-center gap-2">
-          <svg width="120" height="120" viewBox="0 0 120 120" role="img" aria-label={`${pts(s.earned)}/${target} P`}>
+          <svg width="120" height="120" viewBox="0 0 120 120" className="ring-in" role="img" aria-label={`${pts(s.earned)}/${target} P`}>
             <circle cx="60" cy="60" r={R} fill="none" stroke="var(--surface-strong)" strokeWidth="12" />
             {lateRatio > 0 && (
               <circle cx="60" cy="60" r={R} fill="none" stroke="var(--late)" strokeWidth="12" strokeDasharray={`${C * lateRatio} ${C}`} transform={`rotate(${-90 + ratio * 360} 60 60)`} />

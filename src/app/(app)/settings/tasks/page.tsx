@@ -45,7 +45,6 @@ export default async function TaskCatalogPage({ searchParams }: { searchParams: 
         {!writesEnabled() && <Notice tone="warning">{A.readonly}</Notice>}
         {cfg.setupNeeded && <Notice tone="warning">{t.tasks.setupNotice}</Notice>}
         {err && <Notice tone="warning">{A.errors[err as keyof typeof A.errors] ?? A.errors.db}{one(sp.row) ? ` (${one(sp.row)})` : ""}</Notice>}
-        {one(sp.ok) && <Notice>{A.saved}</Notice>}
       </div>
       <div className="mb-5 flex flex-wrap gap-2" role="tablist">
         {(tabs as readonly (keyof typeof A.tabs)[]).map((k) => (

@@ -119,6 +119,11 @@ running Planning, Execution (checklist, SLA) and Report, plus career path / L&D.
   color; Inter 600 for headings; pill buttons (rounded-full); 16px cards; 28–40px
   bento panels (`Panel` in `src/components/expo.tsx`); scroll reveal via `Reveal`;
   every animation is disabled under prefers-reduced-motion.
+  Interaction feedback (`src/components/interactions.tsx`, mounted in the root layout): top progress bar + busy
+  cursor while Next requests run (navigations, server actions; prefetches ignored), the submitting button gets
+  `data-pending` (spinner, no double submit), corner toast via `showToast()` or after a settings save (`?ok=`).
+  Page skeletons in `loading.tsx` (`src/components/skeleton.tsx`), `CountUp` on StatTile values. Motion CSS is
+  at the end of `globals.css` ("Interaction feedback"), with its reduced-motion block.
   Status is never color-only (shape + label).
 - Two themes, light and dark. Dark values live in `globals.css` (both the
   `prefers-color-scheme` block and `:root[data-theme="dark"]`, keep them in sync).

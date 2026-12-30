@@ -38,6 +38,7 @@ const vi = {
     settings: "Cơ cấu, phân quyền, định nghĩa KPI",
   },
   common: {
+    savedToast: "Đã lưu thay đổi",
     sampleData: "Dữ liệu mẫu",
     sampleNotice: "Số liệu trên trang là dữ liệu mẫu, không phải dữ liệu thật.",
     tbdNotice: "Công thức KPI, nguồn dữ liệu và ngưỡng trạng thái: TBD, chưa được xác nhận.",
@@ -1145,6 +1146,7 @@ const en: Dictionary = {
     settings: "Structure, access, KPI definitions",
   },
   common: {
+    savedToast: "Changes saved",
     sampleData: "Sample data",
     sampleNotice: "Figures on this page are sample data, not real data.",
     tbdNotice: "KPI formulas, data sources and status thresholds: TBD, not confirmed.",
