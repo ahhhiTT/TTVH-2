@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import type { PaceStatus } from "@/lib/metrics";
 import type { Accent } from "./module-meta";
+import { CountUp } from "./count-up";
 import { Chevron, StatusMark } from "./svg";
 
 export function cx(...classes: (string | false | null | undefined)[]) {
@@ -10,9 +11,9 @@ export function cx(...classes: (string | false | null | undefined)[]) {
 
 // Pill buttons, as on expo.dev (40px radius, 14px / 600).
 export const buttonPrimary =
-  "group inline-flex h-10 items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-on-primary transition-[background-color,transform] hover:bg-primary-active active:scale-[0.98] disabled:opacity-50";
+  "group inline-flex h-10 items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-on-primary transition-[background-color,transform,box-shadow] duration-150 hover:bg-primary-active hover:shadow-[0_6px_16px_var(--shadow-hover)] active:scale-[0.97] disabled:opacity-50 disabled:shadow-none";
 export const buttonSecondary =
-  "group inline-flex h-10 items-center justify-center gap-2 rounded-full border border-hairline-strong bg-canvas px-4 text-sm font-semibold text-ink transition-[background-color,transform] hover:bg-canvas-soft active:scale-[0.98] disabled:opacity-50";
+  "group inline-flex h-10 items-center justify-center gap-2 rounded-full border border-hairline-strong bg-canvas px-4 text-sm font-semibold text-ink transition-[background-color,border-color,transform] duration-150 hover:border-ink/30 hover:bg-canvas-soft active:scale-[0.97] disabled:opacity-50";
 
 const stagger = (i?: number) => (i === undefined ? undefined : ({ "--i": i } as CSSProperties));
 
@@ -194,7 +195,7 @@ export function StatTile({
           featured ? "text-on-dark" : missing ? "text-muted" : "text-ink",
         )}
       >
-        {value}
+        {missing ? value : <CountUp text={value} />}
       </div>
       {sub && (
         <div className={cx("relative mt-2 text-[13px]", featured ? "text-on-dark-soft" : "text-body")}>{sub}</div>

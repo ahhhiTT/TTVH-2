@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import { Interactions } from "@/components/interactions";
+import { dictionaries } from "@/lib/i18n/dictionaries";
 import { getLocale, getTheme } from "@/lib/session";
 import "./globals.css";
 
@@ -20,7 +22,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const [locale, theme] = await Promise.all([getLocale(), getTheme()]);
   return (
     <html lang={locale} data-theme={theme ?? undefined} className={`${inter.variable} ${jetbrains.variable} h-full antialiased`}>
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full">
+        <Interactions saved={dictionaries[locale].common.savedToast} />
+        {children}
+      </body>
     </html>
   );
 }
