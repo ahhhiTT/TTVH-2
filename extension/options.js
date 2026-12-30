@@ -6,9 +6,10 @@ document.querySelectorAll("[data-i]").forEach((n) => (n.textContent = T(n.datase
 const $ = (id) => document.getElementById(id);
 
 async function draw() {
-  const s = await chrome.storage.sync.get({ site: DEFAULT_SITE, auto: true, hidden: [] });
+  const s = await chrome.storage.sync.get({ site: DEFAULT_SITE, auto: true, hidden: [], cat: true });
   $("site").value = s.site;
   $("auto").checked = s.auto;
+  $("cat").checked = s.cat !== false;
   const ul = $("hidden");
   ul.textContent = "";
   if (!s.hidden.length) {
@@ -45,7 +46,7 @@ $("save").onclick = async () => {
     $("msg").textContent = T("optPermDenied");
     return;
   }
-  await chrome.storage.sync.set({ site, auto: $("auto").checked });
+  await chrome.storage.sync.set({ site, auto: $("auto").checked, cat: $("cat").checked });
   $("msg").textContent = T("optSaved");
   draw();
 };

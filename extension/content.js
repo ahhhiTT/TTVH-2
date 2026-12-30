@@ -95,6 +95,30 @@
   .ft .up { flex: 1; color: var(--muted); font-size: 11px; padding-left: 4px; }
   .msg { padding: 18px 14px; color: var(--body); display: grid; gap: 10px; justify-items: start; }
   .err { color: var(--lateText); font-size: 12px; padding: 0 14px 6px; }
+  /* The cat (original drawing): sits in the collapsed dot, peeks over the open panel. */
+  .w { --fur:#f4a259; --fur2:#e07b39; --belly:#fff4e6; --nose:#e86f8a; --cheek:#ffb3c1; --eye:#2b2b2b; }
+  @media (prefers-color-scheme: dark) { .w { --fur:#e8954d; --fur2:#c8692c; --belly:#ffe9d1; --eye:#1a1a1a; } }
+  .cat { display: block; overflow: visible; }
+  .cat .eyes { transform-origin: 50% 47%; animation: blink 5s infinite; }
+  @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+  .cat .earL, .cat .earR { transform-box: fill-box; transform-origin: 50% 100%; transition: transform .2s; }
+  .dot:hover .cat .earL, .peek:hover .cat .earL { transform: rotate(-12deg); }
+  .dot:hover .cat .earR, .peek:hover .cat .earR { transform: rotate(12deg); }
+  .cat .tail { transform-box: fill-box; transform-origin: 0% 100%; animation: tail 2.4s ease-in-out infinite; }
+  @keyframes tail { 50% { transform: rotate(14deg); } }
+  .cat.hop { animation: hop .5s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes hop { 40% { transform: translateY(-7px) scale(1.05); } }
+  .dot.cat-on { width: 64px; height: 64px; overflow: visible; }
+  .dot.cat-on .cat { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -54%); }
+  .dot.cat-on .cnt { position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%); min-width: 22px; height: 18px; padding: 0 6px; border-radius: 999px;
+    background: var(--ink); color: var(--bg); font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+  .pw { position: relative; padding-top: 38px; }
+  .pw .p { position: relative; z-index: 1; max-height: min(560px, calc(100vh - 62px)); }
+  .peek { position: absolute; top: 0; right: 92px; z-index: 3; width: 58px; height: 46px; overflow: hidden; }
+  .peek .cat { position: absolute; left: 0; top: 0; }
+  .peek .paws { position: absolute; bottom: 0; left: 8px; right: 8px; height: 8px; display: flex; justify-content: space-between; }
+  .peek .paws i { width: 13px; height: 8px; border-radius: 7px 7px 3px 3px; background: var(--fur); border: 1px solid var(--fur2); border-bottom: 0; }
+  .msg .cat { margin: 2px 0 -2px; }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
   `;
 
@@ -106,7 +130,45 @@
     check: '<svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 6.3 L5 8.6 L9.6 3.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   };
 
-  const state = { open: false, data: null, error: null, at: 0, ask: null, busy: new Set(), err: null, pos: { corner: "br", x: 20, y: 20 } };
+  // Mood from the day: happy = target reached or all done, worried = late tasks,
+  // sleepy = no data / not signed in, otherwise content.
+  function moodOf(d, error) {
+    if (error || !d) return "sleepy";
+    if (d.summary.n && d.summary.done === d.summary.n) return "happy";
+    if (d.summary.earned >= d.target) return "happy";
+    if (d.summary.late) return "worried";
+    return "ok";
+  }
+  function cat(mood, size = 46, opts = {}) {
+    const eyes = {
+      ok: '<ellipse cx="18" cy="23" rx="2.6" ry="3.3" fill="var(--eye)"/><ellipse cx="30" cy="23" rx="2.6" ry="3.3" fill="var(--eye)"/><circle cx="18.9" cy="21.8" r=".9" fill="#fff"/><circle cx="30.9" cy="21.8" r=".9" fill="#fff"/>',
+      happy: '<path d="M15 24 q3 -4 6 0 M27 24 q3 -4 6 0" fill="none" stroke="var(--eye)" stroke-width="2" stroke-linecap="round"/>',
+      sleepy: '<path d="M15 23 q3 2.5 6 0 M27 23 q3 2.5 6 0" fill="none" stroke="var(--eye)" stroke-width="1.8" stroke-linecap="round"/>',
+      worried: '<ellipse cx="18" cy="23.5" rx="2.4" ry="3" fill="var(--eye)"/><ellipse cx="30" cy="23.5" rx="2.4" ry="3" fill="var(--eye)"/><path d="M15 19.8 q2.8 -1.6 5.6 -2.4 M33 19.8 q-2.8 -1.6 -5.6 -2.4" fill="none" stroke="var(--eye)" stroke-width="1.3" stroke-linecap="round"/><path d="M37 12 q2 3 0 4.5 q-2 -1.5 0 -4.5z" fill="#7cc4ff"/>',
+    }[mood];
+    const mouth = mood === "worried"
+      ? '<path d="M21.5 31.5 q2.5 -2 5 0" fill="none" stroke="var(--eye)" stroke-width="1.3" stroke-linecap="round"/>'
+      : mood === "happy"
+        ? '<path d="M20.5 29.5 q1.75 2.6 3.5 0 q1.75 2.6 3.5 0" fill="var(--nose)" fill-opacity=".35" stroke="var(--eye)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>'
+        : '<path d="M20.5 29.5 q1.75 2 3.5 0 q1.75 2 3.5 0" fill="none" stroke="var(--eye)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>';
+    const zz = mood === "sleepy" ? '<text x="37" y="11" font-size="8" font-weight="700" fill="var(--body)">z</text><text x="42" y="5" font-size="6" font-weight="700" fill="var(--body)">z</text>' : "";
+    return `<svg class="cat${opts.hop ? " hop" : ""}" width="${size}" height="${size}" viewBox="0 0 48 48" aria-hidden="true">
+      ${opts.tail ? '<path class="tail" d="M38 40 q9 -2 7 -12" fill="none" stroke="var(--fur2)" stroke-width="4" stroke-linecap="round"/>' : ""}
+      <path class="earL" d="M8 18 L10 4 L20 12 Z" fill="var(--fur)" stroke="var(--fur2)" stroke-width="1.2" stroke-linejoin="round"/>
+      <path class="earR" d="M40 18 L38 4 L28 12 Z" fill="var(--fur)" stroke="var(--fur2)" stroke-width="1.2" stroke-linejoin="round"/>
+      <path d="M11.5 15 L12 8 L17 12 Z M36.5 15 L36 8 L31 12 Z" fill="var(--cheek)"/>
+      <ellipse cx="24" cy="26" rx="17" ry="14.5" fill="var(--fur)" stroke="var(--fur2)" stroke-width="1.2"/>
+      <path d="M21 12.5 q3 3 6 0 M19 15 q5 3.5 10 0" fill="none" stroke="var(--fur2)" stroke-width="1.3" stroke-linecap="round"/>
+      <ellipse cx="24" cy="31" rx="8.5" ry="6.5" fill="var(--belly)"/>
+      <g class="eyes">${eyes}</g>
+      <ellipse cx="12.5" cy="28.5" rx="2.8" ry="1.8" fill="var(--cheek)" opacity=".8"/><ellipse cx="35.5" cy="28.5" rx="2.8" ry="1.8" fill="var(--cheek)" opacity=".8"/>
+      <path d="M22.6 27 h2.8 l-1.4 1.6 z" fill="var(--nose)"/>
+      ${mouth}
+      <path d="M6 26.5 l7 1 M6 30 l7 -0.5 M42 26.5 l-7 1 M42 30 l-7 -0.5" stroke="var(--fur2)" stroke-width=".9" stroke-linecap="round"/>
+      ${zz}</svg>`;
+  }
+
+  const state = { open: false, cat: true, hop: false, data: null, error: null, at: 0, ask: null, busy: new Set(), err: null, pos: { corner: "br", x: 20, y: 20 } };
 
   function place() {
     const { corner, x, y } = state.pos;
@@ -124,9 +186,9 @@
     });
   }
 
-  function ring(ratio) {
+  function ring(ratio, px = 50) {
     const r = 23, c = 2 * Math.PI * r, v = Math.max(0, Math.min(1, ratio));
-    return `<svg width="50" height="50" viewBox="0 0 50 50" aria-hidden="true">
+    return `<svg width="${px - 6}" height="${px - 6}" viewBox="0 0 50 50" aria-hidden="true">
       <circle cx="25" cy="25" r="${r}" fill="none" stroke="var(--soft)" stroke-width="4"/>
       <circle cx="25" cy="25" r="${r}" fill="none" stroke="${v >= 1 ? "var(--ok)" : "var(--blue)"}" stroke-width="4" stroke-linecap="round"
         stroke-dasharray="${c * v} ${c}" transform="rotate(-90 25 25)"/></svg>`;
@@ -146,9 +208,16 @@
     const wrap = `<style>${CSS}</style><div class="w">`;
     if (!state.open) {
       const left = d ? d.summary.n - d.summary.done : null;
-      root.innerHTML = `${wrap}<button class="dot" data-a="expand" title="${esc(T("expand"))}" aria-label="${esc(T("expand"))}">
-        ${ring(d ? d.summary.earned / d.target : 0)}<b>${left === null ? "·" : esc(left)}</b>
-        ${d && d.summary.late ? `<span class="lt">${esc(d.summary.late)}</span>` : ""}</button></div>`;
+      const label = `${T("expand")}${left === null ? "" : ` (${left})`}`;
+      root.innerHTML = state.cat
+        ? `${wrap}<button class="dot cat-on" data-a="expand" title="${esc(label)}" aria-label="${esc(label)}">
+          ${ring(d ? d.summary.earned / d.target : 0, 64)}${cat(moodOf(d, state.error), 44, { hop: state.hop })}
+          ${left === null || left === 0 ? "" : `<span class="cnt">${esc(left)}</span>`}
+          ${d && d.summary.late ? `<span class="lt">${esc(d.summary.late)}</span>` : ""}</button></div>`
+        : `${wrap}<button class="dot" data-a="expand" title="${esc(label)}" aria-label="${esc(label)}">
+          ${ring(d ? d.summary.earned / d.target : 0)}<b>${left === null ? "·" : esc(left)}</b>
+          ${d && d.summary.late ? `<span class="lt">${esc(d.summary.late)}</span>` : ""}</button></div>`;
+      state.hop = false;
       return;
     }
     let body = "";
@@ -177,7 +246,7 @@
         const now = vnMinute();
         const cur = d.groups.find((g) => g.due !== null && toMin(g.due) > now && g.items.some((t) => t.status !== "done"));
         body += `<div class="ls">`;
-        if (s.done === s.n) body += `<div class="msg">${esc(T("allDone"))}</div>`;
+        if (s.done === s.n) body += `<div class="msg">${state.cat ? cat("happy", 40, { tail: true }) : ""}${esc(T("allDone"))}</div>`;
         for (const g of d.groups) {
           const gm = g.due === null ? null : toMin(g.due);
           const openN = g.items.filter((t) => t.status !== "done").length;
@@ -202,7 +271,9 @@
       }
     }
     const day = d ? `${d.day.slice(8, 10)}/${d.day.slice(5, 7)}` : "";
-    root.innerHTML = `${wrap}<div class="p" role="dialog" aria-label="${esc(T("name"))}">
+    const peek = state.cat ? `<div class="peek" aria-hidden="true">${cat(moodOf(d, state.error), 58, { hop: state.hop })}<div class="paws"><i></i><i></i></div></div>` : "";
+    state.hop = false;
+    root.innerHTML = `${wrap}<div class="pw">${peek}<div class="p" role="dialog" aria-label="${esc(T("name"))}">
       <div class="hd" data-drag>
         <div class="t">${esc(T("today"))}<small>${esc(day)}</small>${d && d.sample ? `<span class="tag">${esc(T("sample"))}</span>` : ""}</div>
         <button class="ib" data-a="refresh" title="${esc(T("refresh"))}" aria-label="${esc(T("refresh"))}">${ICON.re}</button>
@@ -213,7 +284,7 @@
       ${body}
       <div class="ft"><span class="up">${state.at ? esc(T("updated", hm(Math.floor(((state.at / 60000 + 7 * 60) % 1440))))) : ""}</span>
         <button class="btn" data-a="open">${ICON.out} ${esc(T("open"))}</button></div>
-    </div></div>`;
+    </div></div></div>`;
     root.querySelector("[data-r]")?.focus();
   }
   const toMin = (s) => (s === "24:00" ? 1440 : Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5)));
@@ -251,6 +322,7 @@
     const r = await chrome.runtime.sendMessage({ type: "tick", day: d.day, key, done, lateReason }).catch(() => null);
     state.busy.delete(key);
     state.ask = null;
+    if (r?.ok && done) state.hop = true; // the cat hops for every task done
     if (!r?.ok) state.err = r?.error === "locked" ? T("locked") : r?.error === "forbidden" ? T("signin") : T("saveFail");
     await load(true);
   }
@@ -337,10 +409,11 @@
   });
 
   (async () => {
-    const [{ pos, open }, { auto, hidden }] = await Promise.all([
+    const [{ pos, open }, { auto, hidden, cat }] = await Promise.all([
       chrome.storage.local.get({ pos: null, open: false }),
-      chrome.storage.sync.get({ auto: true, hidden: [] }),
+      chrome.storage.sync.get({ auto: true, hidden: [], cat: true }),
     ]);
+    state.cat = cat !== false;
     if (pos) state.pos = pos;
     state.open = !!open;
     if (auto && !hidden.includes(host)) show();
@@ -351,6 +424,12 @@
     if (shown && el.isConnected && document.visibilityState === "visible") load(false);
   }, 60_000);
   window.addEventListener("resize", () => shown && place());
+  chrome.storage.onChanged.addListener((ch) => {
+    if (ch.cat) {
+      state.cat = ch.cat.newValue !== false;
+      if (shown) render();
+    }
+  });
   document.addEventListener("visibilitychange", () => {
     if (shown && document.visibilityState === "visible") load(false);
   });

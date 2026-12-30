@@ -185,5 +185,8 @@
  },
  "outdated": {
   "message": "The site does not support the extension yet. The site must be updated first, then try again."
+ },
+ "optCat": {
+  "message": "Show the cat (its face follows the day's progress)"
  }
 }

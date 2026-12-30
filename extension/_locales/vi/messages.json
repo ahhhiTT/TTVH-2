@@ -185,5 +185,8 @@
  },
  "outdated": {
   "message": "Trang web chưa cập nhật bản hỗ trợ tiện ích. Thử lại sau khi web được cập nhật."
+ },
+ "optCat": {
+  "message": "Hiện chú mèo (đổi nét mặt theo tiến độ trong ngày)"
  }
 }
