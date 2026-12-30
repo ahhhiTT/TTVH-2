@@ -13,6 +13,7 @@ export interface Settings {
   target: number;
   warn: number;
   levels: Level[];
+  holidays: string[]; // days off, "YYYY-MM-DD"
   calendar?: CalendarRules;
 }
 

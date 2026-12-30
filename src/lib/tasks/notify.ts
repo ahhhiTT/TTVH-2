@@ -251,6 +251,7 @@ export async function runSlot(slot: Slot, opts: { only?: string; test?: boolean 
 async function runSlotInner(slot: Slot, opts: { only?: string; test?: boolean }) {
   const o = outcome();
   const { day, minute } = vnNow();
+  await loadConfig(); // days off
   if (!opts.test && !isWorkday(day)) return { ...o, note: "not a working day" };
   const d = await getData();
   // Refresh Lark Calendars first, so the plan and reminders include today's meetings.
