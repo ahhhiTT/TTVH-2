@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { DEFAULT_SETTINGS, DEFAULT_TEMPLATES, dueOf, END_OF_DAY } from "./catalog";
 import { buildDay, calCounts, calKey, DEFAULT_CAL_RULES, levelFromMinutes, occurs, points, stdKey, summarize } from "./engine";
-import { addDays, isDoubleDay, isWorkday, nextWorkday } from "./time";
+import { addDays, isDoubleDay, isWorkday, nextWorkday, setHolidays } from "./time";
 import type { CalEvent, PersonState, Template } from "./types";
 
 const S = DEFAULT_SETTINGS;
@@ -55,6 +55,17 @@ describe("calendar", () => {
     assert.equal(isDoubleDay("2026-12-13"), false);
   });
   it("addDays crosses months and years", () => assert.equal(addDays("2026-12-31", 1), "2027-01-01"));
+  it("a day off wins over a double-day sale, and its tasks move to the working day before", () => {
+    setHolidays(["2027-01-01"]);
+    try {
+      assert.equal(isWorkday("2027-01-01"), false);
+      assert.equal(nextWorkday("2026-12-31"), "2027-01-04");
+      assert.equal(occurs("Thứ 6", "2027-01-01"), false);
+      assert.equal(occurs("Ngày 1", "2026-12-31"), true);
+    } finally {
+      setHolidays([]);
+    }
+  });
 });
 
 describe("occurs (frequency rules)", () => {
