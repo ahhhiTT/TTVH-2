@@ -183,7 +183,9 @@ export function TaskList(p: Props) {
     const lateEnd = Math.min(...r.items.filter((i) => i.late).map((i) => i.due ?? 0));
     const reason = r.items.find((i) => i.lateReason)?.lateReason;
     const src =
-      x.src === "assigned"
+      x.src === "lark"
+        ? t.larkCal
+        : x.src === "assigned"
         ? fill(t.assignedBy, { name: (p.names[x.assignedBy ?? ""] ?? "").split(" ").pop() ?? "" })
         : x.src === "paste"
           ? t.pasted

@@ -13,6 +13,30 @@ export interface Settings {
   target: number;
   warn: number;
   levels: Level[];
+  calendar?: CalendarRules;
+}
+
+// Which Lark Calendar events become Meeting tasks (edited on /settings/tasks).
+// Declined and cancelled events never count. Defaults are TBD until the Director confirms.
+export interface CalendarRules {
+  accepted: boolean; // accepted, or the person organises it
+  tentative: boolean; // answered "maybe"
+  noReply: boolean; // invited, not answered yet
+  allDay: boolean; // all-day events (counted as one working day of minutes)
+  outside: boolean; // events entirely outside working hours
+}
+
+// One Lark Calendar event on one day (Vietnam time), synced into tk_calendar_events.
+export interface CalEvent {
+  personId: string;
+  id: string; // Lark instance id + "@" + day
+  day: string;
+  start: number | null; // minutes; null for all-day
+  end: number | null;
+  allDay: boolean;
+  title: string;
+  rsvp: "accept" | "tentative" | "needs_action" | "decline" | null; // null = could not read
+  organizer: boolean;
 }
 
 export interface Template {
@@ -118,7 +142,7 @@ export interface TaskItem {
   group: string;
   level: AnyLevel;
   storeId: string | null;
-  src: "std" | AdhocSource;
+  src: "std" | "lark" | AdhocSource;
   templateId: string | null;
   adhocId: number | null;
   repeat: Adhoc["repeat"];
@@ -149,6 +173,7 @@ export interface PersonState {
   // Delegations touching this person; supportStores = stores of tasks handed to them.
   delegations?: Delegation[];
   supportStores?: StoreRef[];
+  calendar?: CalEvent[]; // synced Lark Calendar events (already this person's)
   marks: Mark[];
   adhoc: Adhoc[];
   days: DayState[];

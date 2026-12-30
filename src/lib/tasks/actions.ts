@@ -12,7 +12,8 @@ import { adhocOn, levelFromMinutes, levelMinutes, summarize } from "./engine";
 import { assignable, INTERNAL, serverDay, storesFor, supportOf } from "./load";
 import { notifyAssigned, notifyDelegated } from "./notify";
 import { audit, endDelegation, getAdhoc, getDay, getDelegation, insertAdhoc, insertDelegation, loadConfig, insertMove, reviewLateMark, saveDay, saveMarks, undoMoves, updateAdhoc } from "./store";
-import { addDays, ISO_DAY, isWorkday, lateLabel, nextWorkday } from "./time";
+import { addDays, ISO_DAY, isWorkday, lateLabel, nextWorkday, vnNow } from "./time";
+import { disconnect, syncCalendar } from "../lark-calendar";
 import type { Adhoc, AnyLevel, DayState, LateKind, TaskStatus } from "./types";
 import { isLeader, visibleUserIds } from "../rbac";
 
@@ -342,5 +343,23 @@ export async function reviewLate(input: { personId: string; key: string; kind: L
     return fail("generic");
   }
   await audit(user.id, "tk_marks", `${input.personId}|${input.key}`, "update", null, { lateKind: input.kind });
+  return done();
+}
+
+// ---------- Lark Calendar ----------
+export async function syncMyCalendar(): Promise<Result & { events?: number }> {
+  const user = await me();
+  if (!user) return fail("forbidden");
+  const r = await syncCalendar(user.id, vnNow().day);
+  if (!r.ok) return fail(r.error === "reconnect" || r.error === "not_connected" ? "reconnect" : "sync");
+  revalidatePath("/tasks");
+  return { ok: true, events: r.events };
+}
+
+export async function disconnectCalendar(): Promise<Result> {
+  const user = await me();
+  if (!user) return fail("forbidden");
+  await disconnect(user.id);
+  await audit(user.id, "lark_tokens", user.id, "update", null, { disconnected: true });
   return done();
 }

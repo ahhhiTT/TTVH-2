@@ -2,6 +2,7 @@ import "server-only";
 
 import { createHash, randomBytes } from "node:crypto";
 import { findByEmail } from "./auth";
+import { CAL_SCOPE, type UserToken } from "./lark-calendar";
 import type { Data } from "./data/dataset";
 import type { User } from "./data/types";
 
@@ -28,18 +29,20 @@ export const larkConfigured = () => Boolean(process.env.LARK_APP_ID && process.e
 const b64url = (b: Buffer) => b.toString("base64url");
 
 // State and PKCE verifier, kept in a short-lived httpOnly cookie between the two requests.
-export function startFlow(origin: string) {
+// calendar = "Kết nối lịch Lark" from /tasks: same consent plus calendar read and a
+// refresh token (offline_access). Plain sign-in never asks for the calendar.
+export function startFlow(origin: string, calendar = false) {
   const state = b64url(randomBytes(24));
   const verifier = b64url(randomBytes(48));
   const challenge = b64url(createHash("sha256").update(verifier).digest());
   const url = new URL(AUTHORIZE);
   url.searchParams.set("client_id", process.env.LARK_APP_ID!);
   url.searchParams.set("redirect_uri", origin + callbackPath);
-  url.searchParams.set("scope", SCOPE);
+  url.searchParams.set("scope", calendar ? `${SCOPE} ${CAL_SCOPE}` : SCOPE);
   url.searchParams.set("state", state);
   url.searchParams.set("code_challenge", challenge);
   url.searchParams.set("code_challenge_method", "S256");
-  return { url: url.toString(), cookie: `${state}.${verifier}` };
+  return { url: url.toString(), cookie: `${state}.${verifier}${calendar ? ".cal" : ""}` };
 }
 
 interface LarkUser {
@@ -56,10 +59,10 @@ export async function finishFlow(
   origin: string,
   params: URLSearchParams,
   cookie: string | undefined,
-): Promise<{ user: User; email: string; openId: string | null } | { error: LarkError; email?: string }> {
+): Promise<{ user: User; email: string; openId: string | null; token: UserToken; calendar: boolean } | { error: LarkError; email?: string }> {
   if (!larkConfigured()) return { error: "not_configured" };
   if (params.get("error")) return { error: "denied" };
-  const [state, verifier] = (cookie ?? "").split(".");
+  const [state, verifier, mode] = (cookie ?? "").split(".");
   const code = params.get("code");
   if (!state || !verifier || !code || params.get("state") !== state) return { error: "state" };
 
@@ -76,7 +79,7 @@ export async function finishFlow(
     }),
     cache: "no-store",
   }).catch(() => null);
-  const token = (await tokenRes?.json().catch(() => null)) as { code?: number | string; access_token?: string } | null;
+  const token = (await tokenRes?.json().catch(() => null)) as (Partial<UserToken> & { code?: number | string }) | null;
   if (!token || Number(token.code) !== 0 || !token.access_token) {
     console.error("lark token exchange failed", token?.code);
     return { error: "token" };
@@ -99,7 +102,7 @@ export async function finishFlow(
   if (!emails.length) return { error: "no_email" };
   for (const email of emails) {
     const user = findByEmail(d, email);
-    if (user) return { user, email, openId: u.open_id ?? null };
+    if (user) return { user, email, openId: u.open_id ?? null, token: token as UserToken, calendar: mode === "cal" };
   }
   return { error: "no_account", email: emails[0] };
 }

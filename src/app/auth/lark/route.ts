@@ -9,7 +9,7 @@ export async function GET(request: NextRequest) {
   await connection(); // fresh state per click, never prerendered
   if (demoMode()) redirect("/login?lark=unavailable");
   if (!larkConfigured()) redirect("/login?lark=not_configured");
-  const { url, cookie } = startFlow(request.nextUrl.origin);
+  const { url, cookie } = startFlow(request.nextUrl.origin, request.nextUrl.searchParams.get("calendar") === "1");
   (await cookies()).set(LARK_COOKIE, cookie, {
     httpOnly: true,
     sameSite: "lax", // sent on Lark's top-level redirect back to us

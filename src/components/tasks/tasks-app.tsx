@@ -9,6 +9,7 @@ import { addDays, dmy, isDoubleDay, isWorkday, nextWorkday, vnNow, weekday } fro
 import type { Mark, TaskItem, TaskStatus } from "@/lib/tasks/types";
 import { cx, Notice } from "../ui";
 import type { Bundle } from "./bundle";
+import { CalendarBar } from "./calendar-bar";
 import { DayCalendar } from "./day-calendar";
 import { DayFlow } from "./day-flow";
 import { CheckoutDialog, DelegateDialog, LateDialog, MoveDialog, NaDialog, NewTaskDialog, PasteDialog, PlanDialog } from "./dialogs";
@@ -57,8 +58,8 @@ export function TasksApp({ bundle, t }: { bundle: Bundle; t: T }) {
   const today = clock.day;
   const now = clock.minute;
   const state = useMemo(
-    () => ({ personId: data.personId, stores: data.stores, marks: data.marks, adhoc: data.adhoc, days: data.days, moves: data.moves, delegations: data.delegations, supportStores: data.supportStores }),
-    [data.personId, data.stores, data.marks, data.adhoc, data.days, data.moves, data.delegations, data.supportStores],
+    () => ({ personId: data.personId, stores: data.stores, calendar: data.calendar, marks: data.marks, adhoc: data.adhoc, days: data.days, moves: data.moves, delegations: data.delegations, supportStores: data.supportStores }),
+    [data.personId, data.stores, data.calendar, data.marks, data.adhoc, data.days, data.moves, data.delegations, data.supportStores],
   );
   const allMyStores = useMemo(() => [...data.stores, ...data.supportStores.filter((s) => !data.stores.some((x) => x.id === s.id))], [data.stores, data.supportStores]);
   // Hand-overs I made that are active on the day shown.
@@ -355,6 +356,8 @@ export function TasksApp({ bundle, t }: { bundle: Bundle; t: T }) {
           </a>
         </div>
       </div>
+
+      {data.view !== "team" && data.calStatus && <CalendarBar status={data.calStatus} result={data.larkResult} t={t} />}
 
       {data.view === "team" && data.team ? (
         <TeamView

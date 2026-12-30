@@ -9,6 +9,7 @@ import "server-only";
 // - summary:  17:45, team summary to each leader (people they can see)
 // Scheduled kinds run only on working days and only send when there is something to say.
 
+import { connectedPeople, syncCalendar } from "../lark-calendar";
 import { getData, type Data } from "../data/dataset";
 import type { User } from "../data/types";
 import { dictionaries } from "../i18n/dictionaries";
@@ -226,11 +227,24 @@ function summaryCard(d: Data, leader: User, people: Person[], day: string, targe
 
 // Runs one scheduled kind for everyone (cron), or for one person ignoring the send
 // conditions (test button). `hour` defaults to the current Vietnam hour.
+// Sync every connected calendar not synced in the last `fresh` minutes (3 at a time).
+export async function syncAll(day: string, fresh: number) {
+  const ids = await connectedPeople(fresh);
+  let ok = 0;
+  for (let i = 0; i < ids.length; i += 3) {
+    const r = await Promise.all(ids.slice(i, i + 3).map((id) => syncCalendar(id, day)));
+    ok += r.filter((x) => x.ok).length;
+  }
+  return { people: ids.length, ok };
+}
+
 export async function runSlot(slot: Slot, opts: { only?: string; test?: boolean } = {}) {
   const o = outcome();
   const { day, minute } = vnNow();
   if (!opts.test && !isWorkday(day)) return { ...o, note: "not a working day" };
   const d = await getData();
+  // Refresh Lark Calendars first, so the plan and reminders include today's meetings.
+  if (!opts.test && (slot === "plan" || slot === "hour")) await syncAll(day, 40);
   const { cfg, people } = await loadPeople(d, day, minute, slot === "summary" ? undefined : opts.only);
   const { target, warn } = cfg.settings;
   const test = !!opts.test;

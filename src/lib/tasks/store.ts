@@ -6,7 +6,8 @@ import "server-only";
 
 import { supabase } from "../db/supabase";
 import { DEFAULT_SETTINGS, DEFAULT_SUGGESTIONS, DEFAULT_TEMPLATES } from "./catalog";
-import type { Adhoc, DayState, Delegation, LateKind, LevelCode, Mark, Move, Settings, Suggestion, TaskStatus, Template } from "./types";
+import { toCalEvent } from "../lark-calendar";
+import type { Adhoc, CalEvent, DayState, Delegation, LateKind, LevelCode, Mark, Move, Settings, Suggestion, TaskStatus, Template } from "./types";
 
 export interface TaskConfig {
   settings: Settings;
@@ -23,6 +24,7 @@ export interface TaskState {
   days: DayState[];
   moves: Move[];
   delegations?: Delegation[];
+  calendar?: CalEvent[];
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -184,6 +186,10 @@ export async function loadState(personIds: string[], from: string, to: string): 
   // Before schema_v2.sql has run there is no tk_delegations: no hand-overs.
   if (dl.error && !missingTable(dl.error)) throw new Error(`tasks delegations: ${dl.error.message}`);
   const delegations = dl.error ? [] : (dl.data ?? []).map(toDelegation).filter((x) => x.validTo === null || x.validTo >= from);
+  // Lark Calendar events (schema_v3.sql); none before it has run.
+  const cal = await db.from("tk_calendar_events").select("*").in("person_id", personIds).gte("day", from).lte("day", to).limit(5000);
+  if (cal.error && !missingTable(cal.error)) throw new Error(`tasks calendar: ${cal.error.message}`);
+  const calendar = cal.error ? [] : (cal.data ?? []).map(toCalEvent);
   const [mk, ad, dy, mv] = await Promise.all([
     db.from("tk_marks").select("*").in("person_id", personIds).gte("day", from).lte("day", to).limit(20000),
     db
@@ -205,6 +211,7 @@ export async function loadState(personIds: string[], from: string, to: string): 
     days: (dy.data ?? []).map(toDay),
     moves: (mv.data ?? []).map((r: any) => ({ personId: r.person_id, key: r.task_key, fromDay: String(r.from_day), toDay: String(r.to_day), reason: r.reason })),
     delegations,
+    calendar,
   };
 }
 

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DEFAULT_CAL_RULES } from "@/lib/tasks/engine";
 import { notFound } from "next/navigation";
 import { MODULE_META } from "@/components/module-meta";
 import { buttonPrimary, buttonSecondary, Card, cx, Notice, PageHeader, Tbd, td, th } from "@/components/ui";
@@ -7,7 +8,7 @@ import { writesEnabled } from "@/lib/db/supabase";
 import { canOpen, isLeader, visibleStoreIds } from "@/lib/rbac";
 import { getI18n, requireUser } from "@/lib/session";
 import { botConfigured } from "@/lib/lark-bot";
-import { loadDefaults, saveFactors, saveSettings, saveTemplates, testNotify } from "@/lib/tasks/admin-actions";
+import { loadDefaults, saveFactors, saveCalendarRules, saveSettings, saveTemplates, testNotify } from "@/lib/tasks/admin-actions";
 import { emailOf } from "@/lib/tasks/notify";
 import { loadConfig } from "@/lib/tasks/store";
 import { hm } from "@/lib/tasks/time";
@@ -24,7 +25,7 @@ export default async function TaskCatalogPage({ searchParams }: { searchParams: 
   if (!admin && !isLeader(user.role)) notFound();
   const [sp, d, { t }, cfg] = await Promise.all([searchParams, getData(), getI18n(), loadConfig()]);
   const A = t.tasksAdmin;
-  const tabs = admin ? (["templates", "settings", "factors", "notify"] as const) : (["factors"] as const);
+  const tabs = admin ? (["templates", "settings", "factors", "calendar", "notify"] as const) : (["factors"] as const);
   const tab = (tabs as readonly string[]).find((k) => k === one(sp.tab)) ?? tabs[0];
   const visStores = visibleStoreIds(d, user);
   const N = t.tasksNotify;
@@ -216,6 +217,31 @@ export default async function TaskCatalogPage({ searchParams }: { searchParams: 
                 </tbody>
               </table>
             </div>
+            <div>
+              <button className={buttonPrimary} disabled={!canWrite}>
+                {A.save}
+              </button>
+            </div>
+          </form>
+        </Card>
+      )}
+
+      {tab === "calendar" && (
+        <Card title={A.tabs.calendar} hint={<Tbd />}>
+          <form action={saveCalendarRules} className="grid max-w-2xl gap-4">
+            <p className="text-[13px] text-body">{A.calHelp}</p>
+            <div className="grid gap-2.5">
+              {(["accepted", "tentative", "noReply", "allDay", "outside"] as const).map((k) => (
+                <label key={k} className="flex items-start gap-2.5 text-[13px] text-ink">
+                  <input type="checkbox" name={k} defaultChecked={(cfg.settings.calendar ?? DEFAULT_CAL_RULES)[k]} className="mt-0.5 h-4 w-4 accent-primary" />
+                  <span>
+                    <span className="font-medium">{A.calRule[k]}</span>
+                    <span className="block text-xs text-body">{A.calRuleHint[k]}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            <p className="text-xs text-body">{A.calAlways}</p>
             <div>
               <button className={buttonPrimary} disabled={!canWrite}>
                 {A.save}

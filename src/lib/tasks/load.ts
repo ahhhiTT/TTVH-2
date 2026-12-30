@@ -42,6 +42,7 @@ export function personState(d: Data, cfg: TaskConfig, st: TaskState, personId: s
     delegations,
     supportStores,
     stores: storesFor(d, personId, day, cfg.factors),
+    calendar: (st.calendar ?? []).filter((e) => e.personId === personId),
     marks: st.marks.filter((m) => m.personId === personId),
     adhoc: st.adhoc.filter((a) => a.personId === personId),
     days: st.days.filter((x) => x.personId === personId),
