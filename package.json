@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "tsx --conditions=react-server --test \"src/**/*.test.ts\"",
     "redash": "node --env-file=.env.local scripts/upbase-data/redash.mjs",
     "om": "node --env-file=.env.local scripts/upbase-data/openmetadata.mjs",
     "catalog": "node --env-file=.env.local scripts/upbase-data/catalog.mjs"
@@ -27,6 +28,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "^4",
+    "tsx": "^4.23.18",
     "typescript": "^5"
   },
   "engines": {

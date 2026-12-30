@@ -10,9 +10,9 @@
 //   their time slot is fixed.
 //   Factor H multiplies tasks marked "Áp dụng H": values are TBD (1,0 until set).
 
-import { DAY_END, DAY_START, dueOf, GROUP_COMPANY, WORK, WORK_MINUTES } from "./catalog";
+import { DAY_END, DAY_START, dueOf, GROUP_COMPANY, GROUP_MEETING, WORK, WORK_MINUTES } from "./catalog";
 import { addDays, isDoubleDay, isWorkday, parseDay, weekday } from "./time";
-import type { Adhoc, AnyLevel, Delegation, LevelCode, PersonState, Settings, StoreRef, TaskItem, Template } from "./types";
+import type { Adhoc, AnyLevel, CalendarRules, CalEvent, Delegation, LevelCode, PersonState, Settings, StoreRef, TaskItem, Template } from "./types";
 
 export const roundPt = (n: number) => Math.round(n * 10) / 10;
 
@@ -75,6 +75,21 @@ export const stdKey = (day: string, storeId: string, templateId: string) => `${d
 export const delegationOn = (x: Delegation, day: string) => x.validFrom <= day && (x.validTo === null || day <= x.validTo);
 
 const inWork = (a: number, b: number) => WORK.some(([x, y]) => a >= x && b <= y);
+
+// Lark Calendar rules. TBD until the Director confirms: accepted and "maybe" count,
+// not answered, all-day and outside working hours do not.
+export const DEFAULT_CAL_RULES: CalendarRules = { accepted: true, tentative: true, noReply: false, allDay: false, outside: false };
+export const calKey = (id: string) => `lk|${id}`;
+
+export function calCounts(e: CalEvent, rules: CalendarRules = DEFAULT_CAL_RULES) {
+  if (e.rsvp === "decline") return false;
+  if (e.allDay) {
+    if (!rules.allDay) return false;
+  } else if (!rules.outside && e.start !== null && e.end !== null && (e.end <= DAY_START || e.start >= DAY_END)) return false;
+  if (e.organizer || e.rsvp === "accept") return rules.accepted;
+  if (e.rsvp === "tentative") return rules.tentative;
+  return rules.noReply; // needs_action or unknown
+}
 
 export interface BuildInput {
   day: string;
@@ -173,6 +188,41 @@ export function buildDay({ day, today, now, settings, templates, state }: BuildI
     });
   }
 
+  // Lark Calendar events: Meeting tasks at their own time (Point = minutes / 15).
+  for (const e of state.calendar ?? []) {
+    if (e.day !== day || !calCounts(e, settings.calendar ?? DEFAULT_CAL_RULES)) continue;
+    const dur = e.allDay ? WORK_MINUTES : Math.max(0, (e.end ?? 0) - (e.start ?? 0));
+    list.push({
+      key: calKey(e.id),
+      name: e.title,
+      group: GROUP_MEETING,
+      level: "LARK",
+      storeId: null,
+      src: "lark",
+      templateId: null,
+      adhocId: null,
+      repeat: "none",
+      fixed: true,
+      own: false,
+      assignedBy: null,
+      movedFrom: null,
+      goal: null,
+      start: e.allDay ? null : e.start,
+      end: e.allDay ? null : e.end,
+      dur,
+      pts: points(settings, "LARK", dur),
+      status: "todo",
+      due: null,
+      late: false,
+      lateReason: null,
+      lateLabel: null,
+      naReason: null,
+      lateKind: null,
+      delegatedFrom: null,
+      delegatedTo: null,
+    });
+  }
+
   // Scheduling: ad-hoc tasks with a time keep it, pinned standard tasks go to their
   // slot, the rest are packed from 08:00 inside working hours, in catalogue order.
   const occ: [number, number][] = list.filter((t) => t.start !== null).map((t) => [t.start!, t.end!]);
@@ -236,7 +286,7 @@ export function summarize(all: TaskItem[]): DaySummary {
     meetMinutes,
     taskMinutes,
     load: (meetMinutes + taskMinutes) / WORK_MINUTES,
-    waiting: list.filter((t) => t.start === null).length,
+    waiting: list.filter((t) => t.start === null && t.src !== "lark").length,
     n: list.length,
     done: list.filter((t) => t.status === "done").length,
     doing: list.filter((t) => t.status === "doing").length,

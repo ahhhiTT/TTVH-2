@@ -57,11 +57,21 @@ running Planning, Execution (checklist, SLA) and Report, plus career path / L&D.
   assigner may set a time slot or leave it to the receiver. Leaders with no store open on the team view.
   Staff may open the team view read-only (team totals + progress per person; no attention list,
   assigned list, detail table or opening another person's day): Growth team = primary PIC that day + own team.
+  `/tasks/report`: per-person report over a date range (max 62 days, working days up to today; `src/lib/tasks/report.ts`):
+  avg Point on days with data, % on time / late (objective lates count as on time), target days, plan and check-out usage,
+  top late reasons; CSV at `/tasks/report/export`. Leaders see their visible internal people, staff only themselves.
+  Lark Calendar (`src/lib/lark-calendar.ts`, `scripts/tasks/schema_v3.sql`): each person connects once from /tasks
+  (`/auth/lark?calendar=1`, scopes `calendar:calendar:readonly offline_access`); refresh tokens are stored encrypted
+  (key from `LARK_APP_SECRET`) in `lark_tokens`. Sync (on connect, "Đồng bộ lại", before the 9:00 and :50 notify slots)
+  caches today-3..today+14 in `tk_calendar_events`; the engine turns events into Meeting tasks (key `lk|<id>`, Point =
+  minutes / 15) by the rules on `/settings/tasks?tab=calendar` (`calCounts`, defaults TBD).
   Lark notifications (Director 17/12/2026, `src/lib/tasks/notify.ts`, bot in `src/lib/lark-bot.ts`):
   on assign; 9:00 plan; minute 50 of each hour (8:50-11:50, 13:50-16:50) for open tasks due the coming hour;
   17:15 check-out; 17:45 leader summary. Every message tags the receiver (`MENTION` -> <at id=open_id>).
   Scheduled ones are POSTs from Supabase pg_cron to `/api/tasks/notify?slot=` with
   `TASKS_CRON_SECRET` (`scripts/tasks/notify_cron.sql`); test buttons on `/settings/tasks?tab=notify`.
+  Delivery log + failure alert (`src/lib/tasks/notify-log.ts`): every run is logged in `tk_settings` key `notify_log`
+  (shown on the notify tab); people not reached are reported to admins by Lark once a day per person and reason.
   Without Supabase the module runs on an in-memory store labelled as sample.
 - `/metrics`: metric dictionary for the weekly report (internal roles only), generated into
   `src/lib/metric-dictionary.ts` by `scripts/metrics/build_dictionary.py` from the Director's
@@ -143,6 +153,7 @@ running Planning, Execution (checklist, SLA) and Report, plus career path / L&D.
 - `npm run dev`: local dev at http://localhost:3000
 - `npm run build`: must pass before any deploy
 - `npm run lint`
+- `npm test`: rule checks for the task engine and Lark Calendar helpers (`src/**/*.test.ts`, node:test via tsx).
 
 ## Deploy
 Push to `main` on github.com/ahhhiTT/TTVH-2; Vercel project `trungtamvanhanh2`

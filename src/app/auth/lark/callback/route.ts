@@ -5,7 +5,9 @@ import { logAttempt, startSession } from "@/lib/auth";
 import { getData } from "@/lib/data/dataset";
 import { supabase } from "@/lib/db/supabase";
 import { finishFlow, LARK_COOKIE } from "@/lib/lark";
-import { demoMode } from "@/lib/session";
+import { saveToken, syncCalendar } from "@/lib/lark-calendar";
+import { vnNow } from "@/lib/tasks/time";
+import { demoMode, getCurrentUser } from "@/lib/session";
 
 // Step 2: Lark sends the person back with a one-time code.
 export async function GET(request: NextRequest) {
@@ -16,14 +18,24 @@ export async function GET(request: NextRequest) {
   const result = await finishFlow(await getData(), request.nextUrl.origin, request.nextUrl.searchParams, flow);
   if ("error" in result) {
     if (result.email) await logAttempt(result.email, false);
-    redirect(`/login?lark=${result.error}`);
+    redirect(flow?.endsWith(".cal") ? "/tasks?lark=failed" : `/login?lark=${result.error}`);
   }
-  await logAttempt(result.email, true);
   // open_id lets the bot message this person (Lark cannot look up enterprise emails).
   if (result.openId) {
     const db = supabase();
     await db?.from("lark_identities").upsert({ person_id: result.user.id, open_id: result.openId, updated_at: new Date().toISOString() });
   }
+  // "Kết nối lịch Lark": only for the person already signed in; no new session.
+  if (result.calendar) {
+    const me = await getCurrentUser();
+    if (!me || me.id !== result.user.id) redirect("/tasks?lark=mismatch");
+    // Without a refresh token (offline_access not enabled on the app) the calendar cannot be read later.
+    if (!result.token.refresh_token) redirect("/tasks?lark=scope");
+    if (!(await saveToken(me.id, result.token))) redirect("/tasks?lark=setup");
+    const sync = await syncCalendar(me.id, vnNow().day);
+    redirect(sync.ok ? "/tasks?lark=connected" : "/tasks?lark=sync_failed");
+  }
+  await logAttempt(result.email, true);
   await startSession(result.user.id);
   redirect("/");
 }

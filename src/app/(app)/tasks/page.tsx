@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { calendarStatus } from "@/lib/lark-calendar";
 import { MODULE_META } from "@/components/module-meta";
 import type { AssignedRow, Bundle, LateReviewRow, TeamRow } from "@/components/tasks/bundle";
 import { TasksApp } from "@/components/tasks/tasks-app";
@@ -182,6 +183,10 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
     moves: ps.moves,
     delegations: ps.delegations ?? [],
     supportStores: ps.supportStores ?? [],
+    calendar: ps.calendar ?? [],
+    // Shown only once Lark Calendar is set up (Supabase, Lark app, schema_v3.sql).
+    calStatus: personId === user.id ? await calendarStatus(user.id).then((s) => (s.configured ? s : null)) : null,
+    larkResult: one(sp.lark) ?? null,
     supports,
     lateQueue,
     people,
