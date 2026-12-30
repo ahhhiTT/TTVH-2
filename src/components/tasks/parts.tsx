@@ -49,6 +49,13 @@ export function StatusShape({ status, size = 10 }: { status: TaskStatus; size?: 
         <path d="M2.8 5.2 L4.4 6.7 L7.3 3.6" fill="none" stroke="var(--canvas)" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     );
+  if (status === "na")
+    return (
+      <svg width={s} height={s} viewBox="0 0 10 10" aria-hidden>
+        <circle cx="5" cy="5" r="4" fill="none" stroke="currentColor" strokeWidth="1.3" />
+        <path d="M2.3 7.7 L7.7 2.3" stroke="currentColor" strokeWidth="1.3" />
+      </svg>
+    );
   if (status === "doing")
     return (
       <svg width={s} height={s} viewBox="0 0 10 10" aria-hidden>
@@ -107,4 +114,5 @@ export const STATUS_TONE: Record<TaskStatus, string> = {
   doing: "text-link",
   blocked: "text-warning",
   done: "text-success",
+  na: "text-muted",
 };

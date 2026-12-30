@@ -1,6 +1,6 @@
 // What the /tasks page sends to the browser. Plain serialisable data.
 
-import type { Adhoc, DayState, Mark, Move, Settings, StoreRef, Suggestion, TaskStatus, Template } from "@/lib/tasks/types";
+import type { Adhoc, DayState, Delegation, Mark, Move, Settings, StoreRef, Suggestion, TaskStatus, Template } from "@/lib/tasks/types";
 
 export interface TeamRow {
   id: string;
@@ -31,6 +31,18 @@ export interface AssignedRow {
   status: TaskStatus;
 }
 
+// A late reason waiting for the leader's review.
+export interface LateReviewRow {
+  personId: string;
+  personName: string;
+  key: string;
+  day: string;
+  task: string;
+  store: string | null;
+  reason: string;
+  label: string | null;
+}
+
 export interface Bundle {
   meId: string;
   leader: boolean;
@@ -51,6 +63,10 @@ export interface Bundle {
   adhoc: Adhoc[];
   days: DayState[];
   moves: Move[];
+  delegations: Delegation[]; // hand-overs touching the person shown
+  supportStores: StoreRef[]; // stores of tasks handed to them
+  supports: Record<string, { id: string; name: string }[]>; // Growth Support per own PIC store, for the day
+  lateQueue: LateReviewRow[] | null; // leader: late reasons to review
   people: { id: string; name: string }[]; // who I can assign to (me first)
   viewable: { id: string; name: string }[]; // leader: whose day I can open
   names: Record<string, string>;

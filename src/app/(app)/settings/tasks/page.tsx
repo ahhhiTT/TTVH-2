@@ -4,7 +4,7 @@ import { MODULE_META } from "@/components/module-meta";
 import { buttonPrimary, buttonSecondary, Card, cx, Notice, PageHeader, Tbd, td, th } from "@/components/ui";
 import { getData } from "@/lib/data/dataset";
 import { writesEnabled } from "@/lib/db/supabase";
-import { canOpen } from "@/lib/rbac";
+import { canOpen, isLeader, visibleStoreIds } from "@/lib/rbac";
 import { getI18n, requireUser } from "@/lib/session";
 import { botConfigured } from "@/lib/lark-bot";
 import { loadDefaults, saveFactors, saveSettings, saveTemplates, testNotify } from "@/lib/tasks/admin-actions";
@@ -19,11 +19,14 @@ const LEVELS = ["C1", "C2", "C3", "C4", "C5", "C6"] as const;
 
 export default async function TaskCatalogPage({ searchParams }: { searchParams: SP }) {
   const user = await requireUser();
-  if (!canOpen(user, "settings")) notFound();
+  // Leaders may edit factor H of the stores they see (Hoài, 30/12/2026); the rest is the Director's.
+  const admin = canOpen(user, "settings");
+  if (!admin && !isLeader(user.role)) notFound();
   const [sp, d, { t }, cfg] = await Promise.all([searchParams, getData(), getI18n(), loadConfig()]);
   const A = t.tasksAdmin;
-  const tabs = ["templates", "settings", "factors", "notify"] as const;
-  const tab = tabs.find((k) => k === one(sp.tab)) ?? "templates";
+  const tabs = admin ? (["templates", "settings", "factors", "notify"] as const) : (["factors"] as const);
+  const tab = (tabs as readonly string[]).find((k) => k === one(sp.tab)) ?? tabs[0];
+  const visStores = visibleStoreIds(d, user);
   const N = t.tasksNotify;
   const err = one(sp.err);
   const canWrite = writesEnabled() && !cfg.setupNeeded;
@@ -35,7 +38,7 @@ export default async function TaskCatalogPage({ searchParams }: { searchParams: 
         accent={MODULE_META.settings.accent}
         title={A.title}
         subtitle={A.subtitle}
-        back={{ href: "/settings", label: t.nav.settings }}
+        back={admin ? { href: "/settings", label: t.nav.settings } : { href: "/tasks?v=team", label: t.tasks.title }}
       />
       <div className="mb-4 grid gap-2">
         {!writesEnabled() && <Notice tone="warning">{A.readonly}</Notice>}
@@ -44,7 +47,7 @@ export default async function TaskCatalogPage({ searchParams }: { searchParams: 
         {one(sp.ok) && <Notice>{A.saved}</Notice>}
       </div>
       <div className="mb-5 flex flex-wrap gap-2" role="tablist">
-        {tabs.map((k) => (
+        {(tabs as readonly (keyof typeof A.tabs)[]).map((k) => (
           <Link
             key={k}
             role="tab"
@@ -237,6 +240,7 @@ export default async function TaskCatalogPage({ searchParams }: { searchParams: 
                 <tbody>
                   {d
                     .listStores()
+                    .filter((s) => admin || visStores.has(s.id))
                     .sort((a, b) => a.name.localeCompare(b.name))
                     .map((s) => (
                       <tr key={s.id} className="border-b border-hairline">

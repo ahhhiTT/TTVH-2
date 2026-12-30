@@ -9,16 +9,17 @@ import { getData } from "../data/dataset";
 import { getCurrentUser } from "../session";
 import { AD_HOC_GROUPS, ALL_STORES, GROUP_COMPANY } from "./catalog";
 import { adhocOn, levelFromMinutes, levelMinutes, summarize } from "./engine";
-import { assignable, INTERNAL, serverDay, storesFor } from "./load";
-import { notifyAssigned } from "./notify";
-import { audit, getAdhoc, getDay, insertAdhoc, loadConfig, insertMove, saveDay, saveMarks, undoMoves, updateAdhoc } from "./store";
-import { ISO_DAY, isWorkday, lateLabel, nextWorkday } from "./time";
-import type { Adhoc, AnyLevel, DayState, TaskStatus } from "./types";
+import { assignable, INTERNAL, serverDay, storesFor, supportOf } from "./load";
+import { notifyAssigned, notifyDelegated } from "./notify";
+import { audit, endDelegation, getAdhoc, getDay, getDelegation, insertAdhoc, insertDelegation, loadConfig, insertMove, reviewLateMark, saveDay, saveMarks, undoMoves, updateAdhoc } from "./store";
+import { addDays, ISO_DAY, isWorkday, lateLabel, nextWorkday } from "./time";
+import type { Adhoc, AnyLevel, DayState, LateKind, TaskStatus } from "./types";
+import { isLeader, visibleUserIds } from "../rbac";
 
 export type Result = { ok: true } | { ok: false; error: string };
 const fail = (error: string): Result => ({ ok: false, error });
 const LEVELS = new Set(["C1", "C2", "C3", "C4", "C5", "C6", "LARK"]);
-const STATUSES = new Set(["todo", "doing", "blocked", "done"]);
+const STATUSES = new Set(["todo", "doing", "blocked", "done", "na"]);
 const clip = (s: unknown, n: number) => String(s ?? "").trim().slice(0, n);
 
 async function me() {
@@ -33,7 +34,7 @@ const done = (): Result => {
 const locked = async (personId: string, day: string) => !!(await getDay(personId, day))?.checkedOutAt;
 
 // ---------- status ----------
-export async function setStatus(input: { day: string; keys: string[]; status: TaskStatus; lateReason?: string }): Promise<Result> {
+export async function setStatus(input: { day: string; keys: string[]; status: TaskStatus; lateReason?: string; naReason?: string }): Promise<Result> {
   const user = await me();
   if (!user) return fail("forbidden");
   const { day, status } = input;
@@ -47,6 +48,9 @@ export async function setStatus(input: { day: string; keys: string[]; status: Ta
   const reason = clip(input.lateReason, 500);
   const late = items.filter((t) => t!.late && status === "done");
   if (late.length && reason.length < 5) return fail("reason");
+  // Không áp dụng needs a reason too (Director rule 30/12/2026: out of the plan, no Point, not late).
+  const naReason = clip(input.naReason, 500);
+  if (status === "na" && naReason.length < 5) return fail("reason");
   await saveMarks(
     items.map((t) => ({
       personId: user.id,
@@ -55,10 +59,12 @@ export async function setStatus(input: { day: string; keys: string[]; status: Ta
       status,
       lateReason: t!.late && status === "done" ? reason : null,
       lateLabel: t!.late && status === "done" ? (day < today ? `>1d` : lateLabel(Math.max(1, minute - (t!.due ?? minute)))) : null,
+      naReason: status === "na" ? naReason : null,
     })),
     user.id,
   );
   if (late.length) await audit(user.id, "tk_marks", `${user.id}|${day}`, "update", null, { late: late.map((t) => t!.key), reason });
+  if (status === "na") await audit(user.id, "tk_marks", `${user.id}|${day}`, "update", null, { na: input.keys, reason: naReason });
   return done();
 }
 
@@ -279,5 +285,62 @@ export async function recallTask(input: { adhocId: number }): Promise<Result> {
   const at = new Date().toISOString();
   await updateAdhoc(a.id, { archivedAt: at });
   await audit(user.id, "tk_adhoc", String(a.id), "archive", { to: a.personId, name: a.name }, { recalled: at });
+  return done();
+}
+
+// ---------- Growth Support hand-over (PIC chooses and pushes, Director 30/12/2026) ----------
+export async function delegateTask(input: { day: string; storeId: string; templateId: string; toPerson: string; ongoing: boolean; note?: string }): Promise<Result> {
+  const user = await me();
+  if (!user) return fail("forbidden");
+  if (!ISO_DAY.test(input.day)) return fail("invalid");
+  const d = await getData();
+  const cfg = await loadConfig();
+  if (!storesFor(d, user.id, input.day, cfg.factors).some((s) => s.id === input.storeId)) return fail("forbidden");
+  if (!supportOf(d, input.storeId, input.day).some((u) => u.id === input.toPerson)) return fail("invalid");
+  const tpl = cfg.templates.find((t) => t.id === input.templateId && !t.archivedAt);
+  if (!tpl) return fail("invalid");
+  try {
+    const x = await insertDelegation(
+      { storeId: input.storeId, templateId: tpl.id, fromPerson: user.id, toPerson: input.toPerson, validFrom: input.day, validTo: input.ongoing ? null : input.day, note: clip(input.note, 300) || null },
+      user.id,
+    );
+    await audit(user.id, "tk_delegations", String(x.id), "create", null, x);
+    after(() => notifyDelegated(x, tpl.name));
+  } catch (e) {
+    console.error("delegateTask", e);
+    return fail("generic");
+  }
+  return done();
+}
+
+// Take a hand-over back from a day on (the PIC who made it, or a leader who sees them).
+export async function revokeDelegation(input: { id: number; day: string }): Promise<Result> {
+  const user = await me();
+  if (!user) return fail("forbidden");
+  if (!ISO_DAY.test(input.day)) return fail("invalid");
+  const x = await getDelegation(Number(input.id));
+  if (!x) return fail("invalid");
+  const d = await getData();
+  if (x.fromPerson !== user.id && !(isLeader(user.role) && visibleUserIds(d, user).has(x.fromPerson))) return fail("forbidden");
+  await endDelegation(x.id, input.day, addDays(input.day, -1));
+  await audit(user.id, "tk_delegations", String(x.id), "archive", x, { from: input.day });
+  return done();
+}
+
+// ---------- leader review of late reasons (Director 30/12/2026) ----------
+// Objective = counted as on time in the on-time rate; personal = stays late.
+export async function reviewLate(input: { personId: string; key: string; kind: LateKind }): Promise<Result> {
+  const user = await me();
+  if (!user || !isLeader(user.role)) return fail("forbidden");
+  if (input.kind !== "objective" && input.kind !== "personal") return fail("invalid");
+  const d = await getData();
+  if (!visibleUserIds(d, user).has(input.personId) || input.personId === user.id) return fail("forbidden");
+  try {
+    await reviewLateMark(input.personId, String(input.key), input.kind, user.id);
+  } catch (e) {
+    console.error("reviewLate", e);
+    return fail("generic");
+  }
+  await audit(user.id, "tk_marks", `${input.personId}|${input.key}`, "update", null, { lateKind: input.kind });
   return done();
 }

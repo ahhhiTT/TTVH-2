@@ -12,7 +12,7 @@
 
 import { DAY_END, DAY_START, dueOf, GROUP_COMPANY, WORK, WORK_MINUTES } from "./catalog";
 import { addDays, isDoubleDay, isWorkday, parseDay, weekday } from "./time";
-import type { Adhoc, AnyLevel, LevelCode, PersonState, Settings, TaskItem, Template } from "./types";
+import type { Adhoc, AnyLevel, Delegation, LevelCode, PersonState, Settings, StoreRef, TaskItem, Template } from "./types";
 
 export const roundPt = (n: number) => Math.round(n * 10) / 10;
 
@@ -72,6 +72,8 @@ export function adhocOn(a: Adhoc, day: string) {
 export const adhocKey = (a: Adhoc, day: string) => (a.repeat !== "none" && a.day !== day ? `a${a.id}@${day}` : `a${a.id}`);
 export const stdKey = (day: string, storeId: string, templateId: string) => `${day}|${storeId}|${templateId}`;
 
+export const delegationOn = (x: Delegation, day: string) => x.validFrom <= day && (x.validTo === null || day <= x.validTo);
+
 const inWork = (a: number, b: number) => WORK.some(([x, y]) => a >= x && b <= y);
 
 export interface BuildInput {
@@ -88,9 +90,21 @@ export function buildDay({ day, today, now, settings, templates, state }: BuildI
   const factor = new Map(state.stores.map((s) => [s.id, s.h]));
   const list: TaskItem[] = [];
 
+  // Standard tasks handed to a Growth Support leave the PIC's day and join the Support's.
+  const dels = (state.delegations ?? []).filter((x) => delegationOn(x, day));
+  const handed = new Set(dels.filter((x) => x.toPerson !== state.personId).map((x) => `${x.storeId}|${x.templateId}`));
+  const support: { store: StoreRef; from: string; templateId: string }[] = [];
+  for (const x of dels) {
+    const store = state.supportStores?.find((s) => s.id === x.storeId);
+    if (x.toPerson === state.personId && store) support.push({ store, from: x.fromPerson, templateId: x.templateId });
+  }
   for (const t of templates) {
     if (t.archivedAt || !occurs(t.freq, day)) continue;
-    for (const s of state.stores) {
+    const targets: { s: StoreRef; from: string | null }[] = [
+      ...state.stores.filter((s) => !handed.has(`${s.id}|${t.id}`)).map((s) => ({ s, from: null })),
+      ...support.filter((x) => x.templateId === t.id).map((x) => ({ s: x.store, from: x.from })),
+    ];
+    for (const { s, from } of targets) {
       const dur = levelMinutes(settings, t.level);
       list.push({
         key: stdKey(day, s.id, t.id),
@@ -116,6 +130,10 @@ export function buildDay({ day, today, now, settings, templates, state }: BuildI
         late: false,
         lateReason: null,
         lateLabel: null,
+        naReason: null,
+        lateKind: null,
+        delegatedFrom: from,
+        delegatedTo: null,
       });
     }
   }
@@ -148,6 +166,10 @@ export function buildDay({ day, today, now, settings, templates, state }: BuildI
       late: false,
       lateReason: null,
       lateLabel: null,
+      naReason: null,
+      lateKind: null,
+      delegatedFrom: null,
+      delegatedTo: null,
     });
   }
 
@@ -178,8 +200,11 @@ export function buildDay({ day, today, now, settings, templates, state }: BuildI
     t.status = m?.status ?? "todo";
     t.lateReason = m?.lateReason ?? null;
     t.lateLabel = m?.lateLabel ?? null;
+    t.naReason = m?.naReason ?? null;
+    t.lateKind = m?.lateKind ?? null;
     t.due = t.end === null ? null : dueOf(t.end, t.start ?? t.end);
-    t.late = t.status !== "done" && t.due !== null && (day < today || (day === today && t.due <= now));
+    // Không áp dụng: never late.
+    t.late = t.status !== "done" && t.status !== "na" && t.due !== null && (day < today || (day === today && t.due <= now));
   }
   return list.sort((a, b) => (a.start ?? 9999) - (b.start ?? 9999));
 }
@@ -198,7 +223,9 @@ export interface DaySummary {
   late: number;
 }
 
-export function summarize(list: TaskItem[]): DaySummary {
+// Tasks marked "Không áp dụng" are out of the plan: no Point, not counted.
+export function summarize(all: TaskItem[]): DaySummary {
+  const list = all.filter((t) => t.status !== "na");
   const sch = list.filter((t) => t.start !== null);
   const isMeet = (t: TaskItem) => t.level === "LARK";
   const meetMinutes = sch.filter(isMeet).reduce((a, t) => a + t.dur, 0);

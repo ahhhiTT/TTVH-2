@@ -22,8 +22,25 @@ export function storesFor(d: Data, personId: string, day: string, factors: Map<s
     .map((s) => ({ id: s.id, label: s.name, short: d.getBrand(s.brandId)?.name ?? s.name, h: factors.get(s.id) ?? 1 }));
 }
 
+// Growth Support people of a store on a day (who a PIC may hand tasks to).
+export function supportOf(d: Data, storeId: string, day: string) {
+  return d
+    .activeAssignments(day)
+    .filter((a) => a.storeId === storeId && !a.isPrimary)
+    .map((a) => d.getUser(a.userId))
+    .filter((u): u is NonNullable<typeof u> => !!u && !u.archivedAt && INTERNAL.has(u.role));
+}
+
 export function personState(d: Data, cfg: TaskConfig, st: TaskState, personId: string, day: string): PersonState {
+  const delegations = (st.delegations ?? []).filter((x) => x.fromPerson === personId || x.toPerson === personId);
+  const supportStores = [...new Set(delegations.filter((x) => x.toPerson === personId).map((x) => x.storeId))]
+    .map((id) => d.getStore(id))
+    .filter((s): s is NonNullable<typeof s> => !!s && s.archivedAt === null)
+    .map((s) => ({ id: s.id, label: s.name, short: d.getBrand(s.brandId)?.name ?? s.name, h: cfg.factors.get(s.id) ?? 1 }));
   return {
+    personId,
+    delegations,
+    supportStores,
     stores: storesFor(d, personId, day, cfg.factors),
     marks: st.marks.filter((m) => m.personId === personId),
     adhoc: st.adhoc.filter((a) => a.personId === personId),

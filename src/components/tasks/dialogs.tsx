@@ -524,3 +524,88 @@ export function PasteDialog({ t, meId, day, stores, onClose, onSubmit }: { t: T;
     </Modal>
   );
 }
+
+// Không áp dụng: out of the plan, with a reason (Director 30/12/2026).
+export function NaDialog({ t, items, onClose, onSubmit }: { t: T; items: TaskItem[]; onClose: () => void; onSubmit: (reason: string) => void }) {
+  const [reason, setReason] = useState("");
+  const [err, setErr] = useState(false);
+  const submit = () => (reason.trim().length < 5 ? setErr(true) : onSubmit(reason.trim()));
+  return (
+    <Modal
+      title={t.naTitle}
+      onClose={onClose}
+      sub={
+        <>
+          <span className="font-semibold text-ink">
+            {items[0].name}
+            {items.length > 1 && ` (${items.length})`}
+          </span>
+          <br />
+          {t.naHint}
+        </>
+      }
+      footer={
+        <>
+          <button className={buttonSecondary} onClick={onClose}>{t.cancel}</button>
+          <button className={buttonPrimary} onClick={submit}>{t.naConfirm}</button>
+        </>
+      }
+    >
+      <label className={label}>
+        <span>{t.naReason} <Req /></span>
+        <textarea rows={3} value={reason} placeholder={t.naPlaceholder} onChange={(e) => { setReason(e.target.value); setErr(false); }} aria-invalid={err} className={cx(field, "h-auto py-2", err && "border-error")} />
+        {err && <span className="text-xs font-medium text-error" role="alert">{t.lateMin}</span>}
+      </label>
+    </Modal>
+  );
+}
+
+// A Growth PIC hands a standard task to the store's Growth Support.
+export function DelegateDialog({ t, item, storeLabel, supports, onClose, onSubmit }: { t: T; item: TaskItem; storeLabel: string; supports: { id: string; name: string }[]; onClose: () => void; onSubmit: (v: { toPerson: string; ongoing: boolean; note: string }) => void }) {
+  const [to, setTo] = useState(supports[0]?.id ?? "");
+  const [ongoing, setOngoing] = useState(false);
+  const [note, setNote] = useState("");
+  return (
+    <Modal
+      title={t.delegateTitle}
+      onClose={onClose}
+      sub={
+        <>
+          <span className="font-semibold text-ink">{item.name}</span> · {storeLabel}
+          <br />
+          {t.delegateHint}
+        </>
+      }
+      footer={
+        <>
+          <button className={buttonSecondary} onClick={onClose}>{t.cancel}</button>
+          <button className={buttonPrimary} disabled={!to} onClick={() => onSubmit({ toPerson: to, ongoing, note: note.trim() })}>{t.delegateConfirm}</button>
+        </>
+      }
+    >
+      {supports.length ? (
+        <div className="grid gap-4">
+          <label className={label}>
+            <span>{t.delegateTo} <Req /></span>
+            <select className={field} value={to} onChange={(e) => setTo(e.target.value)}>
+              {supports.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+            </select>
+          </label>
+          <div className="flex flex-wrap gap-1.5">
+            {[false, true].map((v) => (
+              <button type="button" key={String(v)} aria-pressed={ongoing === v} onClick={() => setOngoing(v)} className={cx("h-8 rounded-full border px-3 text-xs font-semibold", ongoing === v ? "border-primary bg-primary text-on-primary" : "border-hairline-strong text-ink")}>
+                {v ? t.scopeOngoing : t.scopeDay}
+              </button>
+            ))}
+          </div>
+          <label className={label}>
+            <span>{t.delegateNote}</span>
+            <input className={field} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
+          </label>
+        </div>
+      ) : (
+        <p className="text-[13px] text-body">{t.noSupport}</p>
+      )}
+    </Modal>
+  );
+}

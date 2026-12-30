@@ -4,7 +4,8 @@ import { useState } from "react";
 import { dmy, hm } from "@/lib/tasks/time";
 import type { Settings } from "@/lib/tasks/types";
 import { cx, td, th } from "../ui";
-import type { AssignedRow, TeamRow } from "./bundle";
+import type { LateKind } from "@/lib/tasks/types";
+import type { AssignedRow, LateReviewRow, TeamRow } from "./bundle";
 import { fmtPercent } from "@/lib/format";
 import { btn, fill, LateMark, LEVEL_LABEL, pct0, pts, STATUS_TONE, StatusShape, type T } from "./parts";
 
@@ -14,6 +15,8 @@ export function TeamView(p: {
   today: string;
   team: TeamRow[];
   assigned: AssignedRow[];
+  lateQueue?: LateReviewRow[];
+  onReview?: (personId: string, key: string, kind: LateKind) => void;
   settings: Settings;
   // Staff: team totals and the progress board only, read-only.
   limited?: boolean;
@@ -108,9 +111,14 @@ export function TeamView(p: {
           </div>
           <p className="mt-1 text-xs text-muted">{t.pctNote}</p>
           {!p.limited && (
-            <button className={cx("mt-4 flex w-full", btn("primary"))} onClick={p.onNew}>
-              {t.newTask}
-            </button>
+            <>
+              <button className={cx("mt-4 flex w-full", btn("primary"))} onClick={p.onNew}>
+                {t.newTask}
+              </button>
+              <a href="/settings/tasks?tab=factors" className={cx("mt-2 flex w-full", btn("secondary"))}>
+                {t.hEdit}
+              </a>
+            </>
           )}
         </section>
       </div>
@@ -150,6 +158,44 @@ export function TeamView(p: {
 
       {!p.limited && (
       <>
+      <section className="enter rounded-2xl border border-hairline-strong bg-canvas p-4 md:p-5">
+        <h3 className="text-base font-semibold text-ink">
+          {t.reviewTitle} {(p.lateQueue?.length ?? 0) > 0 && <span className="tabular text-body">({p.lateQueue!.length})</span>}
+        </h3>
+        <p className="mb-3 text-xs text-body">{t.reviewHint}</p>
+        {p.lateQueue?.length ? (
+          <ul className="grid gap-2">
+            {p.lateQueue.map((r) => (
+              <li key={`${r.personId}|${r.key}`} className="grid gap-2 rounded-xl bg-panel px-3 py-2.5 text-[13px] sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                <div className="min-w-0">
+                  <div className="truncate">
+                    <b className="text-ink">{r.personName}</b> · <span className="tabular">{dmy(r.day)}</span> · {r.task}
+                    {r.store && <span className="text-body"> · {r.store}</span>}
+                  </div>
+                  <div className="mt-0.5 inline-flex items-start gap-1 text-warning">
+                    <LateMark size={8} />
+                    <span>
+                      {r.label && <span className="tabular">{r.label} · </span>}
+                      {r.reason}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex gap-1.5">
+                  <button className={cx("inline-flex", btn("secondary", "sm"))} onClick={() => p.onReview?.(r.personId, r.key, "objective")}>
+                    {t.objective}
+                  </button>
+                  <button className={cx("inline-flex", btn("secondary", "sm"))} onClick={() => p.onReview?.(r.personId, r.key, "personal")}>
+                    {t.personal}
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-[13px] text-body">{t.reviewNone}</p>
+        )}
+      </section>
+
       <section className="enter overflow-hidden rounded-2xl border border-hairline-strong bg-canvas">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-4 py-3.5 md:px-5">
           <div className="min-w-0">

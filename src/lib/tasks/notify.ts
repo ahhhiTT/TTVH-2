@@ -19,7 +19,7 @@ import { buildDay, roundPt, summarize } from "./engine";
 import { INTERNAL, personState } from "./load";
 import { loadConfig, loadState } from "./store";
 import { dmy, hm, isWorkday, nextWorkday, parseDay, vnNow } from "./time";
-import type { Adhoc, AnyLevel, TaskItem } from "./types";
+import type { Adhoc, AnyLevel, Delegation, TaskItem } from "./types";
 
 export type Slot = "plan" | "hour" | "checkout" | "summary";
 export const SLOTS: Slot[] = ["plan", "hour", "checkout", "summary"];
@@ -106,6 +106,29 @@ export async function notifyAssigned(assignerId: string, made: Adhoc[]) {
     await deliver(o, user, assignCard(d, assigner, given.filter((a) => a.personId === personId)));
   }
   if (o.failed) console.error("[tasks-notify] assign", o);
+}
+
+// A Growth PIC handed a standard task to this Growth Support.
+export async function notifyDelegated(x: Delegation, taskName: string) {
+  if (!botConfigured()) return;
+  const d = await getData();
+  const from = d.getUser(x.fromPerson);
+  const to = d.getUser(x.toPerson);
+  if (!from || !to || to.archivedAt) return;
+  const lines = [`${N.store}: ${b(storeName(d, x.storeId))}`, `${N.day}: ${b(x.validTo === null ? fill(N.delegOngoing, { d: dmy(x.validFrom) }) : dmy(x.validFrom))}`];
+  if (x.note) lines.push(`${N.goal}: ${plain(x.note)}`);
+  const o = outcome();
+  await deliver(
+    o,
+    to,
+    card({
+      color: "blue",
+      title: N.delegTitle,
+      body: `${greet()}${fill(N.delegIntro, { who: plain(from.name), name: plain(taskName) })}\n${bullets(lines)}\n\n${N.assignInList}`,
+      button: { text: N.assignButton, url: tasksUrl(x.validFrom !== vnNow().day ? `?d=${x.validFrom}` : "") },
+    }),
+  );
+  if (o.failed) console.error("[tasks-notify] delegate", o);
 }
 
 // ---------- scheduled kinds ----------
