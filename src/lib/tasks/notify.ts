@@ -229,6 +229,7 @@ function summaryCard(d: Data, leader: User, people: Person[], day: string, targe
 export async function runSlot(slot: Slot, opts: { only?: string; test?: boolean } = {}) {
   const o = outcome();
   const { day, minute } = vnNow();
+  await loadConfig(); // days off
   if (!opts.test && !isWorkday(day)) return { ...o, note: "not a working day" };
   const d = await getData();
   const { cfg, people } = await loadPeople(d, day, minute, slot === "summary" ? undefined : opts.only);

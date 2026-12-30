@@ -6,6 +6,7 @@ import "server-only";
 
 import { supabase } from "../db/supabase";
 import { DEFAULT_SETTINGS, DEFAULT_SUGGESTIONS, DEFAULT_TEMPLATES } from "./catalog";
+import { setHolidays } from "./time";
 import type { Adhoc, DayState, Delegation, LateKind, LevelCode, Mark, Move, Settings, Suggestion, TaskStatus, Template } from "./types";
 
 export interface TaskConfig {
@@ -126,7 +127,14 @@ export const usingMemory = () => supabase() === null;
 const missingTable = (e: { code?: string; message?: string } | null) =>
   !!e && (e.code === "42P01" || e.code === "PGRST205" || /does not exist|schema cache/i.test(e.message ?? ""));
 
+// Also registers the days off for isWorkday() in this server instance.
 export async function loadConfig(): Promise<TaskConfig> {
+  const cfg = await readConfig();
+  setHolidays(cfg.settings.holidays);
+  return cfg;
+}
+
+async function readConfig(): Promise<TaskConfig> {
   const db = supabase();
   const fallback: TaskConfig = {
     settings: DEFAULT_SETTINGS,

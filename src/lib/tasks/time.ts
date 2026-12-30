@@ -40,9 +40,19 @@ export const isDoubleDay = (s: string) => {
   return d.getDate() === d.getMonth() + 1;
 };
 
-// Working days: Monday to Friday, plus a double-day sale that falls on a weekend.
-// Public holidays: TBD (not configured).
+// Days off set by the Director on /settings/tasks (Settings.holidays). Loaded with the
+// config on the server (loadConfig) and from the page data in the browser; a day off
+// wins over a double-day sale (1/1/2027 is both, and the team does not work).
+let daysOff = new Set<string>();
+export const setHolidays = (days: readonly string[] | undefined) => {
+  daysOff = new Set(days ?? []);
+};
+export const isHoliday = (s: string) => daysOff.has(s);
+
+// Working days: Monday to Friday, plus a double-day sale that falls on a weekend,
+// minus the days off.
 export const isWorkday = (s: string) => {
+  if (daysOff.has(s)) return false;
   const w = weekday(s);
   return (w >= 1 && w <= 5) || isDoubleDay(s);
 };
