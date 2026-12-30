@@ -220,5 +220,8 @@
  },
  "catKick2": {
   "message": "Cuộn chỉ chạy kìa"
+ },
+ "needReason": {
+  "message": "Task này đã trễ hạn và trang web vẫn đang yêu cầu lý do trễ. Tick trên trang Công việc, hoặc đợi web cập nhật bản bỏ lý do trễ."
  }
 }

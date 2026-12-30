@@ -220,5 +220,8 @@
  },
  "catKick2": {
   "message": "There goes the yarn"
+ },
+ "needReason": {
+  "message": "This task is late and the site still asks for a late reason. Tick it on the Tasks page, or wait for the site update that drops late reasons."
  }
 }
