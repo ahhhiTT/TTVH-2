@@ -356,6 +356,9 @@ export function TasksApp({ bundle, t }: { bundle: Bundle; t: T }) {
           <a href="/tasks/report" className={cx("inline-flex", btn("secondary", "sm"))}>
             {t.reportLink}
           </a>
+          <a href="/tasks/extension" className={cx("hidden lg:inline-flex", btn("secondary", "sm"))}>
+            {t.extLink}
+          </a>
         </div>
       </div>
 
