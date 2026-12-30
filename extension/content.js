@@ -37,7 +37,7 @@
   .dot { width: 56px; height: 56px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line);
          box-shadow: 0 10px 30px rgba(0,0,0,.18); display: grid; place-items: center; cursor: pointer; position: relative; padding: 0; }
   .dot:hover { transform: translateY(-2px); }
-  .dot svg { position: absolute; inset: 3px; }
+  .dot > svg { position: absolute; inset: 3px; }
   .dot b { font-size: 13px; font-weight: 700; color: var(--ink); }
   .dot .lt { position: absolute; top: -3px; right: -3px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--late); color: #171717; font-size: 10.5px; font-weight: 700; display: grid; place-items: center; }
   .p { width: 330px; max-width: calc(100vw - 24px); max-height: min(560px, calc(100vh - 24px)); display: flex; flex-direction: column;
@@ -84,10 +84,6 @@
   .nm small { display: block; color: var(--body); font-size: 11.5px; margin-top: 1px; }
   .nm small .lt { color: var(--lateText); font-weight: 600; }
   .pts { flex: none; font-size: 11.5px; color: var(--body); font-variant-numeric: tabular-nums; margin-top: 2px; }
-  .rs { margin: 4px 14px 8px 44px; display: grid; gap: 6px; }
-  .rs p { margin: 0; font-size: 12px; color: var(--lateText); }
-  .rs input { width: 100%; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 0 10px; font-size: 13px; }
-  .rs .bt { display: flex; gap: 6px; justify-content: flex-end; }
   .btn { height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-weight: 600; font-size: 12.5px; cursor: pointer; }
   .btn:hover { background: var(--soft); }
   .btn.pr { background: var(--ink); color: var(--bg); border-color: var(--ink); }
@@ -95,30 +91,54 @@
   .ft .up { flex: 1; color: var(--muted); font-size: 11px; padding-left: 4px; }
   .msg { padding: 18px 14px; color: var(--body); display: grid; gap: 10px; justify-items: start; }
   .err { color: var(--lateText); font-size: 12px; padding: 0 14px 6px; }
-  /* The cat (original drawing): sits in the collapsed dot, peeks over the open panel. */
-  .w { --fur:#f4a259; --fur2:#e07b39; --belly:#fff4e6; --nose:#e86f8a; --cheek:#ffb3c1; --eye:#2b2b2b; }
-  @media (prefers-color-scheme: dark) { .w { --fur:#e8954d; --fur2:#c8692c; --belly:#ffe9d1; --eye:#1a1a1a; } }
-  .cat { display: block; overflow: visible; }
-  .cat .eyes { transform-origin: 50% 47%; animation: blink 5s infinite; }
-  @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
-  .cat .earL, .cat .earR { transform-box: fill-box; transform-origin: 50% 100%; transition: transform .2s; }
-  .dot:hover .cat .earL, .peek:hover .cat .earL { transform: rotate(-12deg); }
-  .dot:hover .cat .earR, .peek:hover .cat .earR { transform: rotate(12deg); }
-  .cat .tail { transform-box: fill-box; transform-origin: 0% 100%; animation: tail 2.4s ease-in-out infinite; }
-  @keyframes tail { 50% { transform: rotate(14deg); } }
-  .cat.hop { animation: hop .5s cubic-bezier(.3,1.6,.5,1); }
-  @keyframes hop { 40% { transform: translateY(-7px) scale(1.05); } }
+  /* Pixel cat: the same drawing and colours as the cat on /tasks (fixed art colours, both themes). */
+  .w { --cat-line:#34353d; --cat-fur:#a9adb7; --cat-belly:#eef0f4; --cat-pink:#ffa9bf; --cat-eye:#ffffff; --cat-yarn:#ff7aa2; --cat-yarn-2:#ffd3e0; --fish:#0d74ce; }
+  @media (prefers-color-scheme: dark) { .w { --fish:#5aa9f0; } }
+  .px { display: block; overflow: visible; shape-rendering: crispEdges; }
+  .f-blink, .f-eat { opacity: 0; }
+  .play .f-open { animation: blink-a 4s steps(1) infinite; }
+  .play .f-blink { animation: blink-b 4s steps(1) infinite; }
+  .eat .f-open { animation: chomp-b .3s steps(1) infinite; }
+  .eat .f-eat { animation: chomp-a .3s steps(1) infinite; }
+  .tail { animation: swish 1.2s ease-in-out infinite alternate; }
+  .run .body { animation: bob .22s steps(2) infinite; }
+  .play .body { animation: bob .5s steps(2) infinite; }
+  @keyframes blink-a { 0%, 92%, 100% { opacity: 1; } 93%, 97% { opacity: 0; } }
+  @keyframes blink-b { 0%, 92%, 100% { opacity: 0; } 93%, 97% { opacity: 1; } }
+  @keyframes chomp-a { 0% { opacity: 1; } 50% { opacity: 0; } }
+  @keyframes chomp-b { 0% { opacity: 0; } 50% { opacity: 1; } }
+  @keyframes swish { from { transform: rotate(-14deg); } to { transform: rotate(16deg); } }
+  @keyframes bob { 50% { transform: translateY(-.5px); } }
+  @keyframes breathe { 50% { transform: scale(1.04, 1.07); } }
+  .sleep .px { transform-origin: 50% 100%; animation: breathe 2.6s ease-in-out infinite; }
+
+  /* Collapsed: cat sits inside the Point ring. */
   .dot.cat-on { width: 64px; height: 64px; overflow: visible; }
-  .dot.cat-on .cat { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -54%); }
+  .dot.cat-on .kit { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -48%); }
   .dot.cat-on .cnt { position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%); min-width: 22px; height: 18px; padding: 0 6px; border-radius: 999px;
     background: var(--ink); color: var(--bg); font-size: 11px; font-weight: 700; display: grid; place-items: center; }
-  .pw { position: relative; padding-top: 38px; }
-  .pw .p { position: relative; z-index: 1; max-height: min(560px, calc(100vh - 62px)); }
-  .peek { position: absolute; top: 0; right: 92px; z-index: 3; width: 58px; height: 46px; overflow: hidden; }
-  .peek .cat { position: absolute; left: 0; top: 0; }
-  .peek .paws { position: absolute; bottom: 0; left: 8px; right: 8px; height: 8px; display: flex; justify-content: space-between; }
-  .peek .paws i { width: 13px; height: 8px; border-radius: 7px 7px 3px 3px; background: var(--fur); border: 1px solid var(--fur2); border-bottom: 0; }
-  .msg .cat { margin: 2px 0 -2px; }
+
+  /* Open: the cat lives on the roof of the panel. */
+  .pw { position: relative; padding-top: 46px; }
+  .pw.nocat { padding-top: 0; }
+  .pw .p { position: relative; z-index: 1; max-height: min(560px, calc(100vh - 70px)); }
+  .roofw { position: absolute; left: 0; top: 0; width: 100%; z-index: 3; pointer-events: none; }
+  .roof { position: relative; height: 46px; }
+  .kc { position: absolute; bottom: -2px; left: 0; pointer-events: auto; cursor: pointer; transition: left 1s linear; }
+  .kc .flip { transform-origin: 50% 100%; transition: transform .25s; }
+  .kc.jump .flip { animation: jump .6s cubic-bezier(.3,.9,.5,1); }
+  @keyframes jump { 35% { translate: 0 -22px; } 70% { translate: 0 0; scale: 1.1 .88; } 100% { translate: 0 0; scale: 1 1; } }
+  .kc.climb-r { transform-origin: 100% 100%; transition: transform .9s ease-in-out, left 1s linear; }
+  .kc.climb-l { transform-origin: 0% 100%; transition: transform .9s ease-in-out, left 1s linear; }
+  .yarn { position: absolute; bottom: -1px; width: 15px; height: 12px; transition: left 1.2s cubic-bezier(.15,.75,.3,1); }
+  .yarn .px { transition: transform 1.2s cubic-bezier(.15,.75,.3,1); transform-origin: 4.5px 4.5px; }
+  .bub { position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); white-space: nowrap; border: 2px solid var(--cat-line); border-radius: 4px;
+    background: #fff; color: var(--cat-line); padding: 2px 8px; font-size: 11.5px; font-weight: 700; box-shadow: 2px 2px 0 rgba(52,53,61,.2); pointer-events: none; animation: in .15s ease-out; }
+  .fish { position: absolute; width: 18px; height: 11px; animation: fish .7s ease-in forwards; }
+  @keyframes fish { from { transform: translateY(-46px) rotate(-40deg); opacity: 0; } 30% { opacity: 1; } to { transform: translateY(6px) rotate(20deg) scale(.6); opacity: 0; } }
+  .zz { position: absolute; font-weight: 800; font-size: 12px; color: var(--cat-line); opacity: 0; animation: zz 3s ease-out infinite; }
+  @media (prefers-color-scheme: dark) { .zz { color: #d7d9df; } }
+  @keyframes zz { 0% { transform: translate(0, 0); opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(18px, -30px); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
   `;
 
@@ -130,45 +150,57 @@
     check: '<svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 6.3 L5 8.6 L9.6 3.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   };
 
-  // Mood from the day: happy = target reached or all done, worried = late tasks,
-  // sleepy = no data / not signed in, otherwise content.
-  function moodOf(d, error) {
-    if (error || !d) return "sleepy";
-    if (d.summary.n && d.summary.done === d.summary.n) return "happy";
-    if (d.summary.earned >= d.target) return "happy";
-    if (d.summary.late) return "worried";
-    return "ok";
+  // ---------- Pixel cat (same maps as src/components/tasks/pixel-cat.tsx) ----------
+  const PXC = { K: "var(--cat-line)", G: "var(--cat-fur)", L: "var(--cat-belly)", P: "var(--cat-pink)", Y: "var(--cat-eye)", R: "var(--cat-yarn)", S: "var(--cat-yarn-2)" };
+  const SIT = ["..K........K..", ".KPK......KPK.", ".KGGKKKKKKGGK.", "KGGGGGGGGGGGGK", "KGGYKGGGGYKGGK", "KGGKKGGGGKKGGK", "KPGGGLPPLGGGPK", ".KGGGLLLLGGGK.", ".KGGLLLLLLGGK.", ".KGLLLLLLLLGK.", ".KGLLLLLLLLGK.", ".KGGLKLLKLGGK.", "..KKKKKKKKKK.."];
+  const FAT = ["...K........K...", "..KPK......KPK..", "..KGGKKKKKKGGK..", ".KGGGGGGGGGGGGK.", ".KGGYKGGGGYKGGK.", ".KGGKKGGGGKKGGK.", ".KPGGGLPPLGGGPK.", "KGGGGLLLLLLGGGGK", "KGGLLLLLLLLLLGGK", "KGLLLLLLLLLLLLGK", "KGLLLLLLLLLLLLGK", "KGGLLLLLLLLLLGGK", ".KGGLKLLLLKLGGK.", "..KKKKKKKKKKKK.."];
+  const swap = (m, rows) => m.map((r, i) => rows[i] ?? r);
+  const FRAMES = {
+    sit: { open: SIT, blink: swap(SIT, { 4: "KGGGGGGGGGGGGK", 5: "KGKKGGGGGGKKGK" }), eat: swap(SIT, { 7: ".KGGGLKKLGGGK.", 8: ".KGGLKPPKLGGK." }) },
+    fat: { open: FAT, blink: swap(FAT, { 4: ".KGGGGGGGGGGGGK.", 5: ".KGKKGGGGGGKKGK." }), eat: swap(FAT, { 7: "KGGGGLLKKLLGGGGK", 8: "KGGLLLKPPKLLLGGK" }) },
+  };
+  const TAIL = ["..KK", ".KGK", ".KGK", "KGK.", "KK.."];
+  const LIE = ["..K.....K.........", ".KPK...KPK........", ".KGGKKKGGK........", "KGGGGGGGGGKKKKK...", "KGKKGGGKKGGGGGGKK.", "KPGGGLPLGGPGGGGGGK", ".KGGLLLLLGGGGGGGGK", ".KGLLLLLLLLLLGGGGK", "..KLLLLLLLLLLLGGK.", "...KKKKKKKKKKKKK.."];
+  const YARN = ["..KKKKK....", ".KRSSRRK...", "KRRRRSSRK..", "KSSRRRRSK..", "KRRSSRRRK..", "KRRRRSSRK..", "KSRRRRRSK..", ".KSSRRRK...", "..KKKKKRRRR"];
+  function px(map, x = 0, y = 0, cls = "") {
+    let out = "";
+    map.forEach((row, ry) => {
+      let rx = 0;
+      while (rx < row.length) {
+        const c = row[rx];
+        if (c === ".") { rx++; continue; }
+        let n = 1;
+        while (row[rx + n] === c) n++;
+        out += `<rect x="${x + rx}" y="${y + ry}" width="${n}" height="1" fill="${PXC[c]}"/>`;
+        rx += n;
+      }
+    });
+    return `<g class="${cls}">${out}</g>`;
   }
-  function cat(mood, size = 46, opts = {}) {
-    const eyes = {
-      ok: '<ellipse cx="18" cy="23" rx="2.6" ry="3.3" fill="var(--eye)"/><ellipse cx="30" cy="23" rx="2.6" ry="3.3" fill="var(--eye)"/><circle cx="18.9" cy="21.8" r=".9" fill="#fff"/><circle cx="30.9" cy="21.8" r=".9" fill="#fff"/>',
-      happy: '<path d="M15 24 q3 -4 6 0 M27 24 q3 -4 6 0" fill="none" stroke="var(--eye)" stroke-width="2" stroke-linecap="round"/>',
-      sleepy: '<path d="M15 23 q3 2.5 6 0 M27 23 q3 2.5 6 0" fill="none" stroke="var(--eye)" stroke-width="1.8" stroke-linecap="round"/>',
-      worried: '<ellipse cx="18" cy="23.5" rx="2.4" ry="3" fill="var(--eye)"/><ellipse cx="30" cy="23.5" rx="2.4" ry="3" fill="var(--eye)"/><path d="M15 19.8 q2.8 -1.6 5.6 -2.4 M33 19.8 q-2.8 -1.6 -5.6 -2.4" fill="none" stroke="var(--eye)" stroke-width="1.3" stroke-linecap="round"/><path d="M37 12 q2 3 0 4.5 q-2 -1.5 0 -4.5z" fill="#7cc4ff"/>',
-    }[mood];
-    const mouth = mood === "worried"
-      ? '<path d="M21.5 31.5 q2.5 -2 5 0" fill="none" stroke="var(--eye)" stroke-width="1.3" stroke-linecap="round"/>'
-      : mood === "happy"
-        ? '<path d="M20.5 29.5 q1.75 2.6 3.5 0 q1.75 2.6 3.5 0" fill="var(--nose)" fill-opacity=".35" stroke="var(--eye)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>'
-        : '<path d="M20.5 29.5 q1.75 2 3.5 0 q1.75 2 3.5 0" fill="none" stroke="var(--eye)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>';
-    const zz = mood === "sleepy" ? '<text x="37" y="11" font-size="8" font-weight="700" fill="var(--body)">z</text><text x="42" y="5" font-size="6" font-weight="700" fill="var(--body)">z</text>' : "";
-    return `<svg class="cat${opts.hop ? " hop" : ""}" width="${size}" height="${size}" viewBox="0 0 48 48" aria-hidden="true">
-      ${opts.tail ? '<path class="tail" d="M38 40 q9 -2 7 -12" fill="none" stroke="var(--fur2)" stroke-width="4" stroke-linecap="round"/>' : ""}
-      <path class="earL" d="M8 18 L10 4 L20 12 Z" fill="var(--fur)" stroke="var(--fur2)" stroke-width="1.2" stroke-linejoin="round"/>
-      <path class="earR" d="M40 18 L38 4 L28 12 Z" fill="var(--fur)" stroke="var(--fur2)" stroke-width="1.2" stroke-linejoin="round"/>
-      <path d="M11.5 15 L12 8 L17 12 Z M36.5 15 L36 8 L31 12 Z" fill="var(--cheek)"/>
-      <ellipse cx="24" cy="26" rx="17" ry="14.5" fill="var(--fur)" stroke="var(--fur2)" stroke-width="1.2"/>
-      <path d="M21 12.5 q3 3 6 0 M19 15 q5 3.5 10 0" fill="none" stroke="var(--fur2)" stroke-width="1.3" stroke-linecap="round"/>
-      <ellipse cx="24" cy="31" rx="8.5" ry="6.5" fill="var(--belly)"/>
-      <g class="eyes">${eyes}</g>
-      <ellipse cx="12.5" cy="28.5" rx="2.8" ry="1.8" fill="var(--cheek)" opacity=".8"/><ellipse cx="35.5" cy="28.5" rx="2.8" ry="1.8" fill="var(--cheek)" opacity=".8"/>
-      <path d="M22.6 27 h2.8 l-1.4 1.6 z" fill="var(--nose)"/>
-      ${mouth}
-      <path d="M6 26.5 l7 1 M6 30 l7 -0.5 M42 26.5 l-7 1 M42 30 l-7 -0.5" stroke="var(--fur2)" stroke-width=".9" stroke-linecap="round"/>
-      ${zz}</svg>`;
+  // Fullness as on /tasks: share of today's tasks done.
+  const pctOf = (d) => (d && d.summary.n ? Math.round((d.summary.done / d.summary.n) * 100) : 0);
+  const isFull = (d) => !!d && d.summary.n > 0 && d.summary.done === d.summary.n;
+  // The cat drawing; w = width in px. Grows with fullness like the web cat.
+  function kitty(d, w) {
+    if (isFull(d)) return `<svg class="px" width="${Math.round(w * 1.25)}" height="${Math.round((w * 1.25 * 10) / 18)}" viewBox="0 0 18 10" aria-hidden="true">${px(LIE)}</svg>`;
+    const fat = pctOf(d) >= 60;
+    const f = fat ? FRAMES.fat : FRAMES.sit;
+    const vw = fat ? 19 : 17, vh = fat ? 14 : 13, tx = fat ? 14 : 12, ty = fat ? 8 : 7;
+    return `<svg class="px" width="${w}" height="${Math.round((w * vh) / vw)}" viewBox="0 0 ${vw} ${vh}" aria-hidden="true">
+      <g class="tail" style="transform-origin:${tx + 0.5}px ${ty + 5}px">${px(TAIL, tx, ty)}</g>
+      <g class="body">${px(f.open, 0, 0, "f-open")}${px(f.blink, 0, 0, "f-blink")}${px(f.eat, 0, 0, "f-eat")}</g></svg>`;
   }
+  const catW = (d) => { const p = pctOf(d); return Math.round(p >= 60 ? 42 + (p - 60) * 0.25 : 30 + p * 0.2); };
+  const FISH = '<svg class="px" viewBox="0 0 10 6" width="18" height="11"><path d="M1 3 C3 0, 6 0, 8 3 C6 6, 3 6, 1 3 Z M8 3 L10 1 L10 5 Z" fill="var(--fish)"/><circle cx="3" cy="2.6" r=".6" fill="#fff"/></svg>';
+  const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
-  const state = { open: false, cat: true, hop: false, data: null, error: null, at: 0, ask: null, busy: new Set(), err: null, pos: { corner: "br", x: 20, y: 20 } };
+  // The page part is redrawn on every update; the roof (where the cat roams) is not,
+  // so the cat keeps walking between updates.
+  root.innerHTML = `<style>${CSS}</style><div class="ui"></div><div class="w roofw" hidden><div class="roof"></div></div>`;
+  const ui = root.querySelector(".ui");
+
+  const state = { open: false, cat: true, data: null, error: null, at: 0, ask: null, busy: new Set(), err: null, pos: { corner: "br", x: 20, y: 20 } };
 
   function place() {
     const { corner, x, y } = state.pos;
@@ -205,19 +237,19 @@
 
   function render() {
     const d = state.data;
-    const wrap = `<style>${CSS}</style><div class="w">`;
+    const wrap = `<div class="w">`;
     if (!state.open) {
       const left = d ? d.summary.n - d.summary.done : null;
       const label = `${T("expand")}${left === null ? "" : ` (${left})`}`;
-      root.innerHTML = state.cat
+      ui.innerHTML = state.cat
         ? `${wrap}<button class="dot cat-on" data-a="expand" title="${esc(label)}" aria-label="${esc(label)}">
-          ${ring(d ? d.summary.earned / d.target : 0, 64)}${cat(moodOf(d, state.error), 44, { hop: state.hop })}
+          ${ring(d ? d.summary.earned / d.target : 0, 64)}<span class="kit ${isFull(d) ? "sleep" : "play"}">${kitty(d, isFull(d) ? 30 : 30)}</span>
           ${left === null || left === 0 ? "" : `<span class="cnt">${esc(left)}</span>`}
           ${d && d.summary.late ? `<span class="lt">${esc(d.summary.late)}</span>` : ""}</button></div>`
         : `${wrap}<button class="dot" data-a="expand" title="${esc(label)}" aria-label="${esc(label)}">
           ${ring(d ? d.summary.earned / d.target : 0)}<b>${left === null ? "·" : esc(left)}</b>
           ${d && d.summary.late ? `<span class="lt">${esc(d.summary.late)}</span>` : ""}</button></div>`;
-      state.hop = false;
+      roofOff();
       return;
     }
     let body = "";
@@ -246,7 +278,7 @@
         const now = vnMinute();
         const cur = d.groups.find((g) => g.due !== null && toMin(g.due) > now && g.items.some((t) => t.status !== "done"));
         body += `<div class="ls">`;
-        if (s.done === s.n) body += `<div class="msg">${state.cat ? cat("happy", 40, { tail: true }) : ""}${esc(T("allDone"))}</div>`;
+        if (s.done === s.n) body += `<div class="msg">${esc(T("allDone"))}</div>`;
         for (const g of d.groups) {
           const gm = g.due === null ? null : toMin(g.due);
           const openN = g.items.filter((t) => t.status !== "done").length;
@@ -262,18 +294,13 @@
               <div class="nm"><div title="${esc(t.name)}">${esc(t.name)}</div>
                 <small>${esc(sub)}${t.late ? ` · <span class="lt">&#9670; ${esc(T("overdue"))}</span>` : ""}</small></div>
               <div class="pts">${esc(pt(t.pts))} P</div></div>`;
-            if (state.ask === t.key)
-              body += `<div class="rs"><p>${esc(T("reasonAsk"))}</p><input data-r maxlength="500" placeholder="${esc(T("reasonPh"))}">
-                <div class="bt"><button class="btn" data-a="cancel">${esc(T("cancel"))}</button><button class="btn pr" data-a="reason" data-k="${esc(t.key)}">${esc(T("save"))}</button></div></div>`;
           }
         }
         body += `</div>`;
       }
     }
     const day = d ? `${d.day.slice(8, 10)}/${d.day.slice(5, 7)}` : "";
-    const peek = state.cat ? `<div class="peek" aria-hidden="true">${cat(moodOf(d, state.error), 58, { hop: state.hop })}<div class="paws"><i></i><i></i></div></div>` : "";
-    state.hop = false;
-    root.innerHTML = `${wrap}<div class="pw">${peek}<div class="p" role="dialog" aria-label="${esc(T("name"))}">
+    ui.innerHTML = `${wrap}<div class="pw${state.cat ? "" : " nocat"}"><div class="p" role="dialog" aria-label="${esc(T("name"))}">
       <div class="hd" data-drag>
         <div class="t">${esc(T("today"))}<small>${esc(day)}</small>${d && d.sample ? `<span class="tag">${esc(T("sample"))}</span>` : ""}</div>
         <button class="ib" data-a="refresh" title="${esc(T("refresh"))}" aria-label="${esc(T("refresh"))}">${ICON.re}</button>
@@ -285,9 +312,163 @@
       <div class="ft"><span class="up">${state.at ? esc(T("updated", hm(Math.floor(((state.at / 60000 + 7 * 60) % 1440))))) : ""}</span>
         <button class="btn" data-a="open">${ICON.out} ${esc(T("open"))}</button></div>
     </div></div></div>`;
-    root.querySelector("[data-r]")?.focus();
+    roofOn();
   }
   const toMin = (s) => (s === "24:00" ? 1440 : Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5)));
+
+  // ---------- The cat on the roof of the open panel ----------
+  const roofCat = (() => {
+    const wrapEl = root.querySelector(".roofw");
+    const roof = wrapEl.firstElementChild;
+    let epoch = 0; // bumped to cut short whatever the cat is doing (a fish arrived, the panel closed)
+    let on = false, timer = 0, x = 60, dir = 1, busy = false, key = "", kc = null, yarnEl = null, yarnX = 220, yarnRot = 0, sayT = 0;
+    const W = () => roof.clientWidth || 330;
+    const cw = () => kc?.offsetWidth || 30;
+    const later = (ms) => {
+      const g = epoch;
+      return new Promise((ok, stop) => setTimeout(() => (g === epoch && kc ? ok() : stop(new Error("stop"))), ms));
+    };
+
+    function say(text, ms = 2200) {
+      if (!kc) return;
+      kc.querySelector(".bub")?.remove();
+      const b = document.createElement("div");
+      b.className = "bub";
+      b.textContent = text;
+      kc.append(b);
+      clearTimeout(sayT);
+      sayT = setTimeout(() => b.remove(), ms);
+    }
+    function draw() {
+      const d = state.data, full = isFull(d), w = catW(d);
+      const k = `${full}|${w}|${pctOf(d) >= 60}`;
+      if (k === key && kc) return;
+      key = k;
+      x = Math.min(x, W() - 50);
+      roof.innerHTML = `${full ? "" : `<div class="yarn" style="left:${yarnX}px"><svg class="px" viewBox="0 0 11 9" width="15" height="12" style="transform:rotate(${yarnRot}deg)">${px(YARN)}</svg></div>`}
+        <div class="kc ${full ? "sleep" : "play"}" style="left:${x}px"><div class="flip" style="transform:scaleX(${dir})">${kitty(d, full ? 34 : w)}</div></div>
+        ${full ? [0, 1, 2].map((i) => `<span class="zz" style="left:${x + 10}px;bottom:18px;animation-delay:${i}s">${i ? "Z" : "z"}</span>`).join("") : ""}`;
+      kc = roof.querySelector(".kc");
+      yarnEl = roof.querySelector(".yarn");
+      kc.addEventListener("click", () => say(isFull(state.data) ? T("catSleepPoke") : pick([T("catPoke1"), T("catPoke2"), T("catPoke3")]), 2400));
+    }
+    const face = (dd) => {
+      dir = dd;
+      kc.querySelector(".flip").style.transform = `scaleX(${dir})`;
+    };
+    async function walk(tx) {
+      tx = Math.max(0, Math.min(W() - cw(), tx));
+      const dist = Math.abs(tx - x);
+      if (dist < 4) return;
+      face(tx < x ? -1 : 1);
+      kc.classList.add("run");
+      kc.style.transitionDuration = `${Math.max(0.4, dist / 70)}s`;
+      kc.style.left = `${tx}px`;
+      x = tx;
+      await later(Math.max(400, (dist / 70) * 1000) + 30);
+      kc?.classList.remove("run");
+    }
+    async function jump() {
+      kc.classList.add("jump");
+      await later(620);
+      kc?.classList.remove("jump");
+    }
+    // Climb down the side of the panel and back up.
+    async function climb() {
+      const right = Math.random() < 0.6;
+      await walk(right ? W() - cw() : 0);
+      if (!on || !kc) return;
+      face(right ? 1 : -1);
+      kc.classList.add(right ? "climb-r" : "climb-l", "run");
+      kc.style.transform = right ? "rotate(90deg)" : "rotate(-90deg)";
+      await later(950);
+      if (!kc) return;
+      kc.style.transform = right ? "rotate(90deg) translateX(34px)" : "rotate(-90deg) translateX(-34px)";
+      await later(1100);
+      if (!kc) return;
+      kc.style.transform = right ? "rotate(90deg)" : "rotate(-90deg)";
+      await later(1000);
+      if (!kc) return;
+      kc.style.transform = "";
+      await later(900);
+      kc?.classList.remove("climb-r", "climb-l", "run");
+      face(right ? -1 : 1);
+    }
+    async function kick() {
+      if (!yarnEl) return;
+      const side = yarnX > x ? 1 : -1;
+      await walk(yarnX - side * (cw() + 2));
+      if (!on || !yarnEl) return;
+      face(side);
+      const nx = Math.max(0, Math.min(W() - 16, yarnX + side * (60 + Math.random() * 120) * (Math.random() < 0.3 ? -1 : 1)));
+      yarnRot += (nx - yarnX) * 2.4;
+      yarnX = nx;
+      yarnEl.style.left = `${nx}px`;
+      yarnEl.firstElementChild.style.transform = `rotate(${yarnRot}deg)`;
+      if (Math.random() < 0.5) say(pick([T("catKick1"), T("catKick2")]), 1500);
+      await jump();
+    }
+    async function act() {
+      if (!on || busy || !kc || document.hidden || reducedMotion() || isFull(state.data) || kc.classList.contains("eat")) return;
+      busy = true;
+      try {
+        const r = Math.random();
+        if (r < 0.34) await walk(Math.random() * W());
+        else if (r < 0.5) await jump();
+        else if (r < 0.68) await climb();
+        else if (r < 0.84) await kick();
+        else say(pick([T("catHungry1"), T("catHungry2"), T("catHungry3"), T("catHungry4")]), 2400);
+      } catch {
+        // interrupted
+      } finally {
+        busy = false;
+      }
+    }
+    return {
+      on() {
+        if (!state.cat || !state.open) return this.off();
+        const pw = ui.querySelector(".pw");
+        if (!pw) return;
+        wrapEl.hidden = false;
+        draw();
+        if (!on) {
+          on = true;
+          timer = setInterval(act, 3200);
+        }
+      },
+      off() {
+        epoch++;
+        on = false;
+        clearInterval(timer);
+        wrapEl.hidden = true;
+        roof.innerHTML = "";
+        kc = null;
+        key = "";
+      },
+      // A task was done: a fish drops onto the roof and the cat eats it.
+      async eat(points) {
+        if (!on || !kc) return;
+        // Stop climbing / walking and sit up on the roof to eat.
+        epoch++;
+        kc.classList.remove("climb-r", "climb-l", "run", "jump");
+        kc.style.transform = "";
+        say(T("catEat", pt(points)), 2200);
+        if (reducedMotion()) return;
+        const f = document.createElement("div");
+        f.className = "fish";
+        f.style.left = `${x + cw() / 2 - 9}px`;
+        f.style.bottom = `${kc.offsetHeight - 4}px`;
+        f.innerHTML = FISH;
+        roof.append(f);
+        setTimeout(() => f.remove(), 750);
+        kc.classList.replace("play", "eat");
+        const k = kc;
+        setTimeout(() => k.classList.replace("eat", "play"), 1300);
+      },
+    };
+  })();
+  function roofOn() { roofCat.on(); }
+  function roofOff() { roofCat.off(); }
 
   async function load(force) {
     const r = await chrome.runtime.sendMessage({ type: "day", force }).catch(() => null);
@@ -306,25 +487,20 @@
     render();
   }
 
-  async function doTick(key, lateReason) {
+  async function doTick(key) {
     const d = state.data;
     const t = d?.groups.flatMap((g) => g.items).find((x) => x.key === key);
     if (!t) return;
     const done = t.status !== "done";
-    if (done && t.late && !lateReason) {
-      state.ask = key;
-      return render();
-    }
     state.busy.add(key);
     state.err = null;
     t.status = done ? "done" : "todo"; // instant feedback, corrected by the reload
     render();
-    const r = await chrome.runtime.sendMessage({ type: "tick", day: d.day, key, done, lateReason }).catch(() => null);
+    const r = await chrome.runtime.sendMessage({ type: "tick", day: d.day, key, done }).catch(() => null);
     state.busy.delete(key);
-    state.ask = null;
-    if (r?.ok && done) state.hop = true; // the cat hops for every task done
     if (!r?.ok) state.err = r?.error === "locked" ? T("locked") : r?.error === "forbidden" ? T("signin") : T("saveFail");
     await load(true);
+    if (r?.ok && done) roofCat.eat(t.pts); // a fish for every task done
   }
 
   root.addEventListener("click", (e) => {
@@ -337,14 +513,9 @@
     else if (a === "open") chrome.runtime.sendMessage({ type: "open", path: "/tasks" });
     else if (a === "signin") chrome.runtime.sendMessage({ type: "open", path: "/login" });
     else if (a === "tick") doTick(b.dataset.k);
-    else if (a === "cancel") { state.ask = null; render(); }
-    else if (a === "reason") {
-      const v = root.querySelector("[data-r]")?.value.trim() ?? "";
-      if (v.length >= 5) doTick(b.dataset.k, v);
-    } else if (a === "hide") hideHere();
+    else if (a === "hide") hideHere();
   });
   root.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && e.target.matches?.("[data-r]")) root.querySelector('[data-a="reason"]')?.click();
     if (e.key === "Escape" && state.open) { state.open = false; save(); render(); }
   });
 

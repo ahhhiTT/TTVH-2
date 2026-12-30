@@ -124,12 +124,6 @@
  "untick": {
   "message": "Bỏ đánh dấu"
  },
- "reasonAsk": {
-  "message": "Task đã trễ hạn. Nhập lý do (ít nhất 5 ký tự):"
- },
- "reasonPh": {
-  "message": "Lý do trễ"
- },
  "save": {
   "message": "Lưu"
  },
@@ -187,6 +181,44 @@
   "message": "Trang web chưa cập nhật bản hỗ trợ tiện ích. Thử lại sau khi web được cập nhật."
  },
  "optCat": {
-  "message": "Hiện chú mèo (đổi nét mặt theo tiến độ trong ngày)"
+  "message": "Hiện chú mèo (giống mèo trên trang Công việc)"
+ },
+ "catEat": {
+  "message": "Măm măm, +$p1$ P",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "catSleepPoke": {
+  "message": "Suỵt, mèo đang ngủ"
+ },
+ "catPoke1": {
+  "message": "Meo, đừng chọc, cho ăn đi"
+ },
+ "catPoke2": {
+  "message": "Làm task đi rồi mới có cá nha"
+ },
+ "catPoke3": {
+  "message": "Gãi cằm thì được, nhưng vẫn đói"
+ },
+ "catHungry1": {
+  "message": "Meo, đói quá"
+ },
+ "catHungry2": {
+  "message": "Cho ăn đi mà"
+ },
+ "catHungry3": {
+  "message": "Làm task đi rồi có cá nha"
+ },
+ "catHungry4": {
+  "message": "Bụng réo rồi nè"
+ },
+ "catKick1": {
+  "message": "Đá nè"
+ },
+ "catKick2": {
+  "message": "Cuộn chỉ chạy kìa"
  }
 }
