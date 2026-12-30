@@ -57,6 +57,9 @@ running Planning, Execution (checklist, SLA) and Report, plus career path / L&D.
   assigner may set a time slot or leave it to the receiver. Leaders with no store open on the team view.
   Staff may open the team view read-only (team totals + progress per person; no attention list,
   assigned list, detail table or opening another person's day): Growth team = primary PIC that day + own team.
+  `/tasks/report`: per-person report over a date range (max 62 days, working days up to today; `src/lib/tasks/report.ts`):
+  avg Point on days with data, % on time / late (objective lates count as on time), target days, plan and check-out usage,
+  top late reasons; CSV at `/tasks/report/export`. Leaders see their visible internal people, staff only themselves.
   Lark notifications (Director 17/12/2026, `src/lib/tasks/notify.ts`, bot in `src/lib/lark-bot.ts`):
   on assign; 9:00 plan; minute 50 of each hour (8:50-11:50, 13:50-16:50) for open tasks due the coming hour;
   17:15 check-out; 17:45 leader summary. Every message tags the receiver (`MENTION` -> <at id=open_id>).

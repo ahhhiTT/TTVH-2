@@ -352,6 +352,9 @@ export function TasksApp({ bundle, t }: { bundle: Bundle; t: T }) {
             </label>
           )}
           <DateNav day={day} today={today} t={t} onGo={(d) => go({ d })} />
+          <a href="/tasks/report" className={cx("inline-flex", btn("secondary", "sm"))}>
+            {t.reportLink}
+          </a>
         </div>
       </div>
 
