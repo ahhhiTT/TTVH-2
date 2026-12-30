@@ -182,5 +182,8 @@
  },
  "optPermDenied": {
   "message": "Chưa được cấp quyền truy cập địa chỉ này."
+ },
+ "outdated": {
+  "message": "Trang web chưa cập nhật bản hỗ trợ tiện ích. Thử lại sau khi web được cập nhật."
  }
 }

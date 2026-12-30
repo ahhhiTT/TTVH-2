@@ -22,6 +22,7 @@ async function fetchDay(force = false) {
   try {
     const res = await fetch(`${site}/api/ext/day`, { headers: HEADER, credentials: "include", cache: "no-store" });
     if (res.status === 401 || res.redirected) out = { error: "signin" };
+    else if (res.status === 404) out = { error: "outdated" }; // the site does not have the extension API yet
     else if (!res.ok) out = { error: "offline" };
     else out = { data: await res.json() };
   } catch {
@@ -90,20 +91,40 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   return true; // async reply
 });
 
+// Put the widget into tabs that were already open (Chrome only adds content scripts to
+// pages loaded after install). The script guards itself against running twice.
+async function inject(tabId) {
+  await chrome.scripting.executeScript({ target: { tabId }, files: ["content.js"] });
+}
+async function injectAll() {
+  const tabs = await chrome.tabs.query({ url: ["http://*/*", "https://*/*"] });
+  await Promise.all(tabs.map((t) => (t.id ? inject(t.id).catch(() => {}) : null)));
+}
+
 // Toolbar button: show or hide the widget on the current tab.
 chrome.action.onClicked.addListener(async (tab) => {
   if (!tab.id) return;
   try {
     await chrome.tabs.sendMessage(tab.id, { type: "toggle" });
+    return;
   } catch {
-    // Pages where extensions cannot run (chrome://, the Web Store): open the site instead.
+    // No widget in this tab yet (opened before install): add it, then show it.
+  }
+  try {
+    await inject(tab.id);
+    await chrome.tabs.sendMessage(tab.id, { type: "toggle", show: true });
+  } catch {
+    // Pages where extensions cannot run (chrome://, the Web Store, the PDF viewer): open the site instead.
     const { site } = await settings();
     await chrome.tabs.create({ url: `${site}/tasks` });
   }
 });
 
 // Keep the badge current even when no widget is open.
-chrome.runtime.onInstalled.addListener(() => chrome.alarms.create("refresh", { periodInMinutes: 2 }));
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.alarms.create("refresh", { periodInMinutes: 2 });
+  injectAll();
+});
 chrome.runtime.onStartup.addListener(() => chrome.alarms.create("refresh", { periodInMinutes: 2 }));
 chrome.alarms.onAlarm.addListener((a) => {
   if (a.name === "refresh") fetchDay(true);

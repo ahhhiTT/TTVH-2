@@ -154,6 +154,8 @@
     let body = "";
     if (state.error === "signin") {
       body = `<div class="msg">${esc(T("signin"))}<button class="btn pr" data-a="signin">${esc(T("signinBtn"))}</button></div>`;
+    } else if (state.error === "outdated") {
+      body = `<div class="msg">${esc(T("outdated"))}<button class="btn" data-a="refresh">${esc(T("retry"))}</button></div>`;
     } else if (state.error) {
       body = `<div class="msg">${esc(T("offline"))}<button class="btn" data-a="refresh">${esc(T("retry"))}</button></div>`;
     } else if (!d) {
@@ -218,7 +220,11 @@
 
   async function load(force) {
     const r = await chrome.runtime.sendMessage({ type: "day", force }).catch(() => null);
-    if (!r) return;
+    if (!r) {
+      // The extension was reloaded or updated: this copy of the widget can no longer reach it.
+      state.error = "offline";
+      return render();
+    }
     if (r.data?.locale && dict?.__loc !== r.data.locale) {
       dict = await chrome.runtime.sendMessage({ type: "messages", locale: r.data.locale }).catch(() => null);
       if (dict) dict.__loc = r.data.locale;
@@ -321,7 +327,7 @@
 
   chrome.runtime.onMessage.addListener((msg) => {
     if (msg.type !== "toggle") return;
-    if (!shown || !el.isConnected) {
+    if (!shown || !el.isConnected || msg.show) {
       shown = false;
       state.open = true;
       show();
