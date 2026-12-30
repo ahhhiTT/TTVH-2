@@ -47,8 +47,9 @@ export async function setStatus(input: { day: string; keys: string[]; status: Ta
   const items = input.keys.map((k) => byKey.get(k));
   if (items.some((t) => !t)) return fail("invalid");
   const reason = clip(input.lateReason, 500);
+  // 30/12/2026: a late tick no longer needs a reason; it is simply counted late
+  // (progress bar, report). An optional reason is still stored when one is sent.
   const late = items.filter((t) => t!.late && status === "done");
-  if (late.length && reason.length < 5) return fail("reason");
   // Không áp dụng needs a reason too (Director rule 30/12/2026: out of the plan, no Point, not late).
   const naReason = clip(input.naReason, 500);
   if (status === "na" && naReason.length < 5) return fail("reason");
@@ -58,7 +59,7 @@ export async function setStatus(input: { day: string; keys: string[]; status: Ta
       key: t!.key,
       day,
       status,
-      lateReason: t!.late && status === "done" ? reason : null,
+      lateReason: t!.late && status === "done" ? reason || null : null,
       lateLabel: t!.late && status === "done" ? (day < today ? `>1d` : lateLabel(Math.max(1, minute - (t!.due ?? minute)))) : null,
       naReason: status === "na" ? naReason : null,
     })),

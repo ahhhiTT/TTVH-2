@@ -12,7 +12,7 @@ import type { Bundle } from "./bundle";
 import { CalendarBar } from "./calendar-bar";
 import { DayCalendar } from "./day-calendar";
 import { DayFlow } from "./day-flow";
-import { CheckoutDialog, DelegateDialog, LateDialog, MoveDialog, NaDialog, NewTaskDialog, PasteDialog, PlanDialog } from "./dialogs";
+import { CheckoutDialog, DelegateDialog, MoveDialog, NaDialog, NewTaskDialog, PasteDialog, PlanDialog } from "./dialogs";
 import { MonthHeat } from "./month-heat";
 import { PerfPanel } from "./perf-panel";
 import { btn, fill, pts, type T } from "./parts";
@@ -22,7 +22,6 @@ import { TeamView } from "./team-view";
 
 type Dlg =
   | null
-  | { kind: "late"; items: TaskItem[] }
   | { kind: "na"; items: TaskItem[] }
   | { kind: "delegate"; item: TaskItem }
   | { kind: "plan" }
@@ -178,7 +177,6 @@ export function TasksApp({ bundle, t }: { bundle: Bundle; t: T }) {
     if (!items.length) return;
     if (items.every((i) => i.status === "done")) return applyStatus(items, "todo", null);
     const todo = items.filter((i) => i.status !== "done");
-    if (todo.some((i) => i.late)) return setDlg({ kind: "late", items: todo });
     applyStatus(todo, "done", null, at);
   };
   const onStatus = (keys: string[], status: TaskStatus) => {
@@ -186,7 +184,6 @@ export function TasksApp({ bundle, t }: { bundle: Bundle; t: T }) {
     const items = keys.map((k) => list.find((x) => x.key === k)).filter((x): x is TaskItem => !!x);
     if (status === "done") {
       const todo = items.filter((i) => i.status !== "done");
-      if (todo.some((i) => i.late)) return setDlg({ kind: "late", items: todo });
       return applyStatus(todo, "done", null);
     }
     if (status === "na") return setDlg({ kind: "na", items });
@@ -552,20 +549,6 @@ export function TasksApp({ bundle, t }: { bundle: Bundle; t: T }) {
               () => delegateTask({ day, storeId: it.storeId!, templateId: it.templateId!, toPerson: v.toPerson, ongoing: v.ongoing, note: v.note }),
               () => toast(fill(t.toastDelegated, { name: data.names[v.toPerson] ?? (data.supports[it.storeId ?? ""] ?? []).find((u) => u.id === v.toPerson)?.name ?? "" })),
             );
-          }}
-        />
-      )}
-      {dlg?.kind === "late" && (
-        <LateDialog
-          t={t}
-          items={dlg.items}
-          day={day}
-          today={today}
-          now={now}
-          onClose={() => setDlg(null)}
-          onSubmit={(reason) => {
-            setDlg(null);
-            applyStatus(dlg.items, "done", reason);
           }}
         />
       )}

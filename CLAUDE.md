@@ -51,6 +51,8 @@ running Planning, Execution (checklist, SLA) and Report, plus career path / L&D.
   Rules of 30/12/2026 (schema v2, `scripts/tasks/schema_v2.sql`): status "na" (Không áp dụng, reason required) leaves
   the plan (no Point, never late); leaders review late reasons as objective (counted on time) or personal;
   a Growth PIC hands a standard task to the store's Growth Support (`tk_delegations`, today or until taken back).
+  From 30/12/2026 (Hoài, pending Director confirmation) a late tick needs no reason: it is just counted late (progress,
+  report); leaders classify late ticks (`late_label` set) as objective / personal.
   Deadline (SLA) = task end rounded up to the next full hour (`dueOf`, 9:05 -> 10:00); tasks outside working hours
   (start before 8:00 or end after 17:30) are due 24:00. A task is late when not done by then. The list's "Khung giờ" grouping is by deadline.
   New tasks: store "all" (`ALL_STORES`) makes one task per Growth PIC store of each receiver; an
