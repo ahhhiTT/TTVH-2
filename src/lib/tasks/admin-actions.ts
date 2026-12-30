@@ -15,7 +15,7 @@ import { botConfigured, sendCard } from "../lark-bot";
 import { assignCard, recipientOf, runSlot, SLOTS, type Slot } from "./notify";
 import { audit, loadConfig } from "./store";
 import { isoDay, parseDay, vnNow } from "./time";
-import type { Adhoc, Level, LevelCode, Settings } from "./types";
+import type { Adhoc, CalendarRules, Level, LevelCode, Settings } from "./types";
 
 const LEVELS = ["C1", "C2", "C3", "C4", "C5", "C6"];
 const back = (tab: string, q: string) => `/settings/tasks?tab=${tab}&${q}`;
@@ -119,7 +119,7 @@ export async function saveSettings(formData: FormData) {
     if (!holidays.includes(iso)) holidays.push(iso);
   }
   holidays.sort();
-  const next: Settings = { target: num("target"), warn: num("warn"), levels, holidays };
+  const next: Settings = { ...cfg.settings, target: num("target"), warn: num("warn"), levels, holidays };
   const ok =
     next.target > 0 && next.target <= 100 && next.warn >= next.target && next.warn <= 200 && levels.every((l) => Number.isFinite(l.minutes) && l.minutes > 0 && l.minutes <= 480 && Number.isFinite(l.points) && l.points >= 0 && l.points <= 40);
   if (!ok) redirect(back("settings", "err=invalid"));
@@ -127,6 +127,19 @@ export async function saveSettings(formData: FormData) {
   if (error) redirect(back("settings", "err=db"));
   await audit(user.id, "tk_settings", "main", "update", cfg.settings, next);
   done("settings");
+}
+
+// Which Lark Calendar events count as Meeting tasks (TBD until the Director confirms).
+export async function saveCalendarRules(formData: FormData) {
+  const { user, db } = await guard("calendar");
+  const cfg = await loadConfig();
+  const on = (k: string) => formData.get(k) === "on";
+  const rules: CalendarRules = { accepted: on("accepted"), tentative: on("tentative"), noReply: on("noReply"), allDay: on("allDay"), outside: on("outside") };
+  const next: Settings = { ...cfg.settings, calendar: rules };
+  const { error } = await db.from("tk_settings").upsert({ key: "main", value: next, updated_by: user.id, updated_at: new Date().toISOString() });
+  if (error) redirect(back("calendar", "err=db"));
+  await audit(user.id, "tk_settings", "main", "update", { calendar: cfg.settings.calendar ?? null }, { calendar: rules });
+  done("calendar");
 }
 
 // Factor H per store (TBD until the Director sets it).

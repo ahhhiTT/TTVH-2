@@ -60,6 +60,11 @@ running Planning, Execution (checklist, SLA) and Report, plus career path / L&D.
   `/tasks/report`: per-person report over a date range (max 62 days, working days up to today; `src/lib/tasks/report.ts`):
   avg Point on days with data, % on time / late (objective lates count as on time), target days, plan and check-out usage,
   top late reasons; CSV at `/tasks/report/export`. Leaders see their visible internal people, staff only themselves.
+  Lark Calendar (`src/lib/lark-calendar.ts`, `scripts/tasks/schema_v3.sql`): each person connects once from /tasks
+  (`/auth/lark?calendar=1`, scopes `calendar:calendar:readonly offline_access`); refresh tokens are stored encrypted
+  (key from `LARK_APP_SECRET`) in `lark_tokens`. Sync (on connect, "Đồng bộ lại", before the 9:00 and :50 notify slots)
+  caches today-3..today+14 in `tk_calendar_events`; the engine turns events into Meeting tasks (key `lk|<id>`, Point =
+  minutes / 15) by the rules on `/settings/tasks?tab=calendar` (`calCounts`, defaults TBD).
   Lark notifications (Director 17/12/2026, `src/lib/tasks/notify.ts`, bot in `src/lib/lark-bot.ts`):
   on assign; 9:00 plan; minute 50 of each hour (8:50-11:50, 13:50-16:50) for open tasks due the coming hour;
   17:15 check-out; 17:45 leader summary. Every message tags the receiver (`MENTION` -> <at id=open_id>).
