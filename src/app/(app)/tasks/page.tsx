@@ -85,7 +85,7 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
           n: s.n,
           done: s.done,
           // A late reason the leader judged objective counts as on time.
-          doneLate: list.filter((x) => x.status === "done" && x.lateReason && x.lateKind !== "objective").length,
+          doneLate: list.filter((x) => x.status === "done" && x.lateLabel && x.lateKind !== "objective").length,
           late: s.late,
           latePts: list.filter((x) => x.late && x.status !== "done").reduce((a, x) => a + x.pts, 0),
           // Fields only the leader view shows stay empty for staff.

@@ -19,10 +19,10 @@ export async function GET(request: Request) {
   };
   const pct = (v: number | null) => (v === null ? "" : (Math.round(v * 10000) / 100).toFixed(2).replace(".", ","));
   const R = (await getI18n()).t.tasksReport;
-  const head = [R.colName, R.colWorkdays, R.colData, R.colAvg, R.colPlanAvg, R.colHit, R.colDone, R.colTasks, R.colNa, R.colOnTime, R.colLate, R.colPlan, R.colOut, R.colReasons].map((h) => cell(h));
+  const head = [R.colName, R.colWorkdays, R.colData, R.colAvg, R.colPlanAvg, R.colHit, R.colDone, R.colTasks, R.colNa, R.colOnTime, R.colLate, R.colPlan, R.colOut].map((h) => cell(h));
   const lines = [head.join(";")].concat(
     rows.map((r) =>
-      [r.name, r.workdays, r.dataDays, r.avgPts, r.planAvg, r.hitDays, r.done, r.tasks, r.na, pct(r.onTimeRate), pct(r.lateRate), r.plannedDays, r.checkedOutDays, r.reasons.map((x) => `${x.text} (${x.n})`).join(" | ")]
+      [r.name, r.workdays, r.dataDays, r.avgPts, r.planAvg, r.hitDays, r.done, r.tasks, r.na, pct(r.onTimeRate), pct(r.lateRate), r.plannedDays, r.checkedOutDays]
         .map((v) => (typeof v === "string" && /^\d+,\d{2}$/.test(v) ? v : cell(v as string | number | null)))
         .join(";"),
     ),
