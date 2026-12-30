@@ -70,6 +70,8 @@ running Planning, Execution (checklist, SLA) and Report, plus career path / L&D.
   17:15 check-out; 17:45 leader summary. Every message tags the receiver (`MENTION` -> <at id=open_id>).
   Scheduled ones are POSTs from Supabase pg_cron to `/api/tasks/notify?slot=` with
   `TASKS_CRON_SECRET` (`scripts/tasks/notify_cron.sql`); test buttons on `/settings/tasks?tab=notify`.
+  Delivery log + failure alert (`src/lib/tasks/notify-log.ts`): every run is logged in `tk_settings` key `notify_log`
+  (shown on the notify tab); people not reached are reported to admins by Lark once a day per person and reason.
   Without Supabase the module runs on an in-memory store labelled as sample.
 - `/metrics`: metric dictionary for the weekly report (internal roles only), generated into
   `src/lib/metric-dictionary.ts` by `scripts/metrics/build_dictionary.py` from the Director's
@@ -146,6 +148,7 @@ running Planning, Execution (checklist, SLA) and Report, plus career path / L&D.
 - `npm run dev`: local dev at http://localhost:3000
 - `npm run build`: must pass before any deploy
 - `npm run lint`
+- `npm test`: rule checks for the task engine and Lark Calendar helpers (`src/**/*.test.ts`, node:test via tsx).
 
 ## Deploy
 Push to `main` on github.com/ahhhiTT/TTVH-2; Vercel project `trungtamvanhanh2`

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { readLog } from "@/lib/tasks/notify-log";
 import { DEFAULT_CAL_RULES } from "@/lib/tasks/engine";
 import { notFound } from "next/navigation";
 import { MODULE_META } from "@/components/module-meta";
@@ -18,6 +19,11 @@ type SP = Promise<Record<string, string | string[] | undefined>>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 const input = "h-9 w-full min-w-0 rounded-lg border border-hairline-strong bg-canvas px-2 text-[13px] text-ink";
 const LEVELS = ["C1", "C2", "C3", "C4", "C5", "C6"] as const;
+const vnStamp = (iso: string) => {
+  const d = new Date(new Date(iso).getTime() + 7 * 3600_000);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+};
 
 export default async function TaskCatalogPage({ searchParams }: { searchParams: SP }) {
   const user = await requireUser();
@@ -33,6 +39,8 @@ export default async function TaskCatalogPage({ searchParams }: { searchParams: 
   const err = one(sp.err);
   const canWrite = writesEnabled() && !cfg.setupNeeded;
   const groups = [...new Set(cfg.templates.map((x) => x.group))];
+  const log = admin ? await readLog() : null;
+  const lastFailed = log?.runs[0]?.failed ?? 0;
 
   return (
     <>
@@ -48,6 +56,16 @@ export default async function TaskCatalogPage({ searchParams }: { searchParams: 
         {err && <Notice tone="warning">{A.errors[err as keyof typeof A.errors] ?? A.errors.db}{one(sp.row) ? ` (${one(sp.row)})` : ""}</Notice>}
         {one(sp.ok) && <Notice>{A.saved}</Notice>}
       </div>
+      {lastFailed > 0 && tab !== "notify" && (
+        <div className="mb-4">
+          <Notice tone="warning">
+            {N.lastFailed.replace("{n}", String(lastFailed))}{" "}
+            <Link href="/settings/tasks?tab=notify" className="font-semibold underline">
+              {N.tab}
+            </Link>
+          </Notice>
+        </div>
+      )}
       <div className="mb-5 flex flex-wrap gap-2" role="tablist">
         {(tabs as readonly (keyof typeof A.tabs)[]).map((k) => (
           <Link
@@ -339,6 +357,53 @@ export default async function TaskCatalogPage({ searchParams }: { searchParams: 
               </form>
             </div>
             <p className="text-xs text-body">{N.cronHelp}</p>
+            <div>
+              <h3 className="text-sm font-semibold text-ink">{N.logTitle}</h3>
+              <p className="mt-1 mb-3 text-xs text-body">{N.logHint}</p>
+              {!log || !log.runs.length ? (
+                <p className="text-[13px] text-muted">{N.logEmpty}</p>
+              ) : (
+                <div className="overflow-x-auto rounded-xl border border-hairline">
+                  <table className="w-full min-w-[560px]">
+                    <thead className="border-b border-hairline bg-panel">
+                      <tr>
+                        <th className={th}>{N.logWhen}</th>
+                        <th className={th}>{N.logKind}</th>
+                        <th className={th}>{N.logSent}</th>
+                        <th className={th}>{N.logFailed}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {log.runs.map((r) => (
+                        <tr key={r.at + r.kind} className="border-b border-hairline align-top last:border-0">
+                          <td className={cx(td, "tabular whitespace-nowrap")}>{vnStamp(r.at)}</td>
+                          <td className={td}>{(N.kinds as Record<string, string>)[r.kind] ?? r.kind}</td>
+                          <td className={cx(td, "tabular")}>{r.sent}</td>
+                          <td className={td}>
+                            {r.failed ? (
+                              <span className="grid gap-0.5 text-warning">
+                                <span className="inline-flex items-center gap-1.5 font-semibold">
+                                  <span aria-hidden className="inline-block size-2 rotate-45 bg-warning" />
+                                  {r.failed}
+                                  {r.alerted && <span className="font-normal text-body">· {N.logAlerted}</span>}
+                                </span>
+                                {r.fails.map((f) => (
+                                  <span key={f.personId + f.error} className="text-xs text-body">
+                                    {f.name}: {(N.reasons as Record<string, string>)[f.error] ?? N.reasons.code.replace("{code}", f.error)}
+                                  </span>
+                                ))}
+                              </span>
+                            ) : (
+                              <span className="tabular text-body">0</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
           </div>
         </Card>
       )}
