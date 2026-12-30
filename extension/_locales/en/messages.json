@@ -124,12 +124,6 @@
  "untick": {
   "message": "Mark not done"
  },
- "reasonAsk": {
-  "message": "This task is late. Enter a reason (at least 5 characters):"
- },
- "reasonPh": {
-  "message": "Late reason"
- },
  "save": {
   "message": "Save"
  },
@@ -185,5 +179,46 @@
  },
  "outdated": {
   "message": "The site does not support the extension yet. The site must be updated first, then try again."
+ },
+ "optCat": {
+  "message": "Show the cat (same as the cat on the Tasks page)"
+ },
+ "catEat": {
+  "message": "Yum, +$p1$ P",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "catSleepPoke": {
+  "message": "Shh, the cat is sleeping"
+ },
+ "catPoke1": {
+  "message": "Meow, no poking, feed me"
+ },
+ "catPoke2": {
+  "message": "Tasks first, then fish"
+ },
+ "catPoke3": {
+  "message": "Chin scratches are fine, still hungry"
+ },
+ "catHungry1": {
+  "message": "Meow, so hungry"
+ },
+ "catHungry2": {
+  "message": "Feed me please"
+ },
+ "catHungry3": {
+  "message": "Do a task, get a fish"
+ },
+ "catHungry4": {
+  "message": "My tummy is rumbling"
+ },
+ "catKick1": {
+  "message": "Kick"
+ },
+ "catKick2": {
+  "message": "There goes the yarn"
  }
 }
