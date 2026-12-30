@@ -41,8 +41,8 @@
   .dot b { font-size: 13px; font-weight: 700; color: var(--ink); }
   .dot .lt { position: absolute; top: -3px; right: -3px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--late); color: #171717; font-size: 10.5px; font-weight: 700; display: grid; place-items: center; }
   .p { width: 330px; max-width: calc(100vw - 24px); max-height: min(560px, calc(100vh - 24px)); display: flex; flex-direction: column;
-       background: var(--bg); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 18px 48px rgba(0,0,0,.22); overflow: hidden;
-       animation: in .18s cubic-bezier(.2,.7,.2,1); }
+       background: var(--bg); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 18px 48px rgba(0,0,0,.22); overflow: hidden; }
+  .p.enter { animation: in .18s cubic-bezier(.2,.7,.2,1); }
   @keyframes in { from { opacity: 0; transform: translateY(6px) scale(.98); } }
   .hd { display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 14px; border-bottom: 1px solid var(--line); cursor: grab; user-select: none; }
   .hd:active { cursor: grabbing; }
@@ -73,8 +73,8 @@
   .cb { flex: none; width: 20px; height: 20px; margin-top: 1px; border-radius: 6px; border: 1.5px solid var(--line); background: var(--bg); display: grid; place-items: center; cursor: pointer; padding: 0; color: #fff; transition: border-color .12s, background-color .12s; }
   .cb:hover { border-color: var(--ok); }
   .cb.on { background: var(--ok); border-color: var(--ok); }
-  .cb.on svg { animation: pop .26s cubic-bezier(.2,1.4,.4,1); }
-  .cb.on path { stroke-dasharray: 12; animation: draw .26s ease-out .06s both; }
+  .cb.on.just svg { animation: pop .26s cubic-bezier(.2,1.4,.4,1); }
+  .cb.on.just path { stroke-dasharray: 12; animation: draw .26s ease-out .06s both; }
   .cb[disabled] { opacity: .5; cursor: default; }
   @keyframes pop { 0% { transform: scale(.6); } 60% { transform: scale(1.15); } }
   @keyframes draw { from { stroke-dashoffset: 12; } to { stroke-dashoffset: 0; } }
@@ -289,7 +289,7 @@
             const busy = state.busy.has(t.key);
             const sub = [t.meeting ? T("meeting") : t.store, t.start !== null ? `${hm(t.start)}${t.end !== null ? `–${hm(t.end)}` : ""}` : null].filter(Boolean).join(" · ");
             body += `<div class="it ${on ? "done" : ""}">
-              <button class="cb ${on ? "on" : ""}" data-a="tick" data-k="${esc(t.key)}" ${busy || d.checkedOut ? "disabled" : ""}
+              <button class="cb ${on ? "on" : ""}${state.just === t.key ? " just" : ""}" data-a="tick" data-k="${esc(t.key)}" ${busy || d.checkedOut ? "disabled" : ""}
                 aria-label="${esc(on ? T("untick") : T("tick"))}: ${esc(t.name)}">${on ? ICON.check : ""}</button>
               <div class="nm"><div title="${esc(t.name)}">${esc(t.name)}</div>
                 <small>${esc(sub)}${t.late ? ` · <span class="lt">&#9670; ${esc(T("overdue"))}</span>` : ""}</small></div>
@@ -300,7 +300,12 @@
       }
     }
     const day = d ? `${d.day.slice(8, 10)}/${d.day.slice(5, 7)}` : "";
-    ui.innerHTML = `${wrap}<div class="pw${state.cat ? "" : " nocat"}"><div class="p" role="dialog" aria-label="${esc(T("name"))}">
+    // Keep the list where the person scrolled it, and keep focus on the box they used.
+    const prevTop = ui.querySelector(".ls")?.scrollTop ?? 0;
+    const focusKey = root.activeElement?.dataset?.k;
+    const enter = state.enter;
+    state.enter = false;
+    ui.innerHTML = `${wrap}<div class="pw${state.cat ? "" : " nocat"}"><div class="p${enter ? " enter" : ""}" role="dialog" aria-label="${esc(T("name"))}">
       <div class="hd" data-drag>
         <div class="t">${esc(T("today"))}<small>${esc(day)}</small>${d && d.sample ? `<span class="tag">${esc(T("sample"))}</span>` : ""}</div>
         <button class="ib" data-a="refresh" title="${esc(T("refresh"))}" aria-label="${esc(T("refresh"))}">${ICON.re}</button>
@@ -312,6 +317,9 @@
       <div class="ft"><span class="up">${state.at ? esc(T("updated", hm(Math.floor(((state.at / 60000 + 7 * 60) % 1440))))) : ""}</span>
         <button class="btn" data-a="open">${ICON.out} ${esc(T("open"))}</button></div>
     </div></div></div>`;
+    const ls = ui.querySelector(".ls");
+    if (ls && !enter) ls.scrollTop = prevTop;
+    if (focusKey) ui.querySelector(`.cb[data-k="${window.CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
     roofOn();
   }
   const toMin = (s) => (s === "24:00" ? 1440 : Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5)));
@@ -482,8 +490,15 @@
       if (dict) dict.__loc = r.data.locale;
     }
     state.data = r.data ?? null;
+    const sig = JSON.stringify([r.data ?? null, r.error ?? null, state.err]);
     state.error = r.error ?? null;
     state.at = r.at;
+    if (sig === state.sig && state.open) {
+      const up = ui.querySelector(".up");
+      if (up) up.textContent = T("updated", hm(Math.floor((state.at / 60000 + 7 * 60) % 1440)));
+      return;
+    }
+    state.sig = sig;
     render();
   }
 
@@ -495,19 +510,26 @@
     state.busy.add(key);
     state.err = null;
     t.status = done ? "done" : "todo"; // instant feedback, corrected by the reload
+    state.just = done ? key : null;
     render();
     const r = await chrome.runtime.sendMessage({ type: "tick", day: d.day, key, done }).catch(() => null);
     state.busy.delete(key);
-    if (!r?.ok) state.err = r?.error === "locked" ? T("locked") : r?.error === "forbidden" ? T("signin") : T("saveFail");
+    if (!r?.ok)
+      state.err =
+        r?.error === "locked" ? T("locked")
+        : r?.error === "forbidden" ? T("signin")
+        : r?.error === "reason" ? T("needReason") // the site still asks for a late reason (older version of the site)
+        : T("saveFail");
     await load(true);
     if (r?.ok && done) roofCat.eat(t.pts); // a fish for every task done
+    setTimeout(() => { if (state.just === key) state.just = null; }, 400);
   }
 
   root.addEventListener("click", (e) => {
     const b = e.target.closest?.("[data-a]");
     if (!b) return;
     const a = b.dataset.a;
-    if (a === "expand") { state.open = true; save(); render(); load(false); }
+    if (a === "expand") { state.open = true; state.enter = true; save(); render(); load(false); }
     else if (a === "collapse") { state.open = false; save(); render(); }
     else if (a === "refresh") load(true);
     else if (a === "open") chrome.runtime.sendMessage({ type: "open", path: "/tasks" });
@@ -573,6 +595,7 @@
     if (!shown || !el.isConnected || msg.show) {
       shown = false;
       state.open = true;
+      state.enter = true;
       show();
     } else {
       el.remove();
