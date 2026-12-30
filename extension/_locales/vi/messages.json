@@ -1,0 +1,189 @@
+{
+ "name": {
+  "message": "TTVH2 Công việc"
+ },
+ "description": {
+  "message": "Thanh Point và checklist theo khung giờ của trang Công việc & SLA, luôn ở góc màn hình."
+ },
+ "actionTitle": {
+  "message": "Hiện hoặc ẩn ô Công việc"
+ },
+ "today": {
+  "message": "Hôm nay"
+ },
+ "points": {
+  "message": "Point"
+ },
+ "target": {
+  "message": "Target $p1$",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "plan": {
+  "message": "Kế hoạch $p1$ P",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "doneOf": {
+  "message": "$p1$/$p2$ task xong",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   }
+  }
+ },
+ "late": {
+  "message": "$p1$ trễ",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "nextDue": {
+  "message": "Hạn gần nhất $p1$",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "left": {
+  "message": "còn $p1$",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "overdue": {
+  "message": "đã quá hạn"
+ },
+ "dueAt": {
+  "message": "Hạn $p1$",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "noTime": {
+  "message": "Chưa xếp giờ"
+ },
+ "allDone": {
+  "message": "Xong hết task hôm nay."
+ },
+ "noTasks": {
+  "message": "Hôm nay không có task."
+ },
+ "notWorkday": {
+  "message": "Hôm nay không phải ngày làm việc."
+ },
+ "signin": {
+  "message": "Đăng nhập trang web trên trình duyệt này để xem task."
+ },
+ "signinBtn": {
+  "message": "Mở trang đăng nhập"
+ },
+ "offline": {
+  "message": "Không kết nối được tới trang web. Thử lại sau."
+ },
+ "retry": {
+  "message": "Thử lại"
+ },
+ "open": {
+  "message": "Mở trang Công việc"
+ },
+ "refresh": {
+  "message": "Làm mới"
+ },
+ "collapse": {
+  "message": "Thu gọn"
+ },
+ "expand": {
+  "message": "Mở ô Công việc"
+ },
+ "hideSite": {
+  "message": "Ẩn trên trang này"
+ },
+ "close": {
+  "message": "Đóng"
+ },
+ "tick": {
+  "message": "Đánh dấu xong"
+ },
+ "untick": {
+  "message": "Bỏ đánh dấu"
+ },
+ "reasonAsk": {
+  "message": "Task đã trễ hạn. Nhập lý do (ít nhất 5 ký tự):"
+ },
+ "reasonPh": {
+  "message": "Lý do trễ"
+ },
+ "save": {
+  "message": "Lưu"
+ },
+ "cancel": {
+  "message": "Huỷ"
+ },
+ "locked": {
+  "message": "Ngày đã check-out. Mở lại ngày trên trang web để chỉnh."
+ },
+ "saveFail": {
+  "message": "Không lưu được, thử lại."
+ },
+ "sample": {
+  "message": "Dữ liệu mẫu"
+ },
+ "meeting": {
+  "message": "Họp"
+ },
+ "updated": {
+  "message": "Cập nhật $p1$",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "optTitle": {
+  "message": "Cài đặt TTVH2 Công việc"
+ },
+ "optSite": {
+  "message": "Địa chỉ trang web"
+ },
+ "optSiteHelp": {
+  "message": "Mặc định là trang chính thức. Chỉ đổi khi được hướng dẫn."
+ },
+ "optAuto": {
+  "message": "Tự hiện ô Công việc trên mọi trang"
+ },
+ "optHidden": {
+  "message": "Các trang đang ẩn ô Công việc"
+ },
+ "optNone": {
+  "message": "Chưa ẩn trang nào."
+ },
+ "optRemove": {
+  "message": "Bỏ ẩn"
+ },
+ "optSaved": {
+  "message": "Đã lưu."
+ },
+ "optPermDenied": {
+  "message": "Chưa được cấp quyền truy cập địa chỉ này."
+ },
+ "outdated": {
+  "message": "Trang web chưa cập nhật bản hỗ trợ tiện ích. Thử lại sau khi web được cập nhật."
+ }
+}

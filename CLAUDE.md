@@ -73,6 +73,11 @@ running Planning, Execution (checklist, SLA) and Report, plus career path / L&D.
   Delivery log + failure alert (`src/lib/tasks/notify-log.ts`): every run is logged in `tk_settings` key `notify_log`
   (shown on the notify tab); people not reached are reported to admins by Lark once a day per person and reason.
   Without Supabase the module runs on an in-memory store labelled as sample.
+  Browser extension "TTVH2 Công việc" (`extension/`, Chrome/Edge MV3, installed from a file, guide on `/tasks/extension`):
+  corner widget on every site (Point vs target, next deadline, tasks by deadline, tick in place) + toolbar badge.
+  It calls `/api/ext/day` and `/api/ext/status` (`src/lib/tasks/ext.ts`) with the person's own sign-in cookie and the
+  `x-ttvh2-ext` header; ticks go through `setStatus`, same checks as /tasks. After changing `extension/`, bump the
+  manifest version and run `npm run ext:pack` (rebuilds `public/downloads/ttvh2-cong-viec.zip`).
 - `/metrics`: metric dictionary for the weekly report (internal roles only), generated into
   `src/lib/metric-dictionary.ts` by `scripts/metrics/build_dictionary.py` from the Director's
   metric file. Never hand-edit the generated file; status is "confirmed" only when the file

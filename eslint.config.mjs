@@ -13,6 +13,8 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
   ]),
+  // Browser extension: plain scripts with the chrome.* API.
+  { files: ["extension/**/*.js"], languageOptions: { globals: { chrome: "readonly" } } },
 ]);
 
 export default eslintConfig;

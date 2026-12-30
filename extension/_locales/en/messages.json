@@ -1,0 +1,189 @@
+{
+ "name": {
+  "message": "TTVH2 Tasks"
+ },
+ "description": {
+  "message": "Point bar and the deadline checklist from Tasks & SLA, always in a corner of the screen."
+ },
+ "actionTitle": {
+  "message": "Show or hide the Tasks widget"
+ },
+ "today": {
+  "message": "Today"
+ },
+ "points": {
+  "message": "Point"
+ },
+ "target": {
+  "message": "Target $p1$",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "plan": {
+  "message": "Plan $p1$ P",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "doneOf": {
+  "message": "$p1$/$p2$ tasks done",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   }
+  }
+ },
+ "late": {
+  "message": "$p1$ late",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "nextDue": {
+  "message": "Next deadline $p1$",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "left": {
+  "message": "$p1$ left",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "overdue": {
+  "message": "overdue"
+ },
+ "dueAt": {
+  "message": "Due $p1$",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "noTime": {
+  "message": "No time yet"
+ },
+ "allDone": {
+  "message": "All of today's tasks are done."
+ },
+ "noTasks": {
+  "message": "No tasks today."
+ },
+ "notWorkday": {
+  "message": "Today is not a working day."
+ },
+ "signin": {
+  "message": "Sign in to the site in this browser to see your tasks."
+ },
+ "signinBtn": {
+  "message": "Open sign-in"
+ },
+ "offline": {
+  "message": "Cannot reach the site. Try again later."
+ },
+ "retry": {
+  "message": "Retry"
+ },
+ "open": {
+  "message": "Open Tasks"
+ },
+ "refresh": {
+  "message": "Refresh"
+ },
+ "collapse": {
+  "message": "Collapse"
+ },
+ "expand": {
+  "message": "Open the Tasks widget"
+ },
+ "hideSite": {
+  "message": "Hide on this site"
+ },
+ "close": {
+  "message": "Close"
+ },
+ "tick": {
+  "message": "Mark done"
+ },
+ "untick": {
+  "message": "Mark not done"
+ },
+ "reasonAsk": {
+  "message": "This task is late. Enter a reason (at least 5 characters):"
+ },
+ "reasonPh": {
+  "message": "Late reason"
+ },
+ "save": {
+  "message": "Save"
+ },
+ "cancel": {
+  "message": "Cancel"
+ },
+ "locked": {
+  "message": "The day is checked out. Reopen it on the site to edit."
+ },
+ "saveFail": {
+  "message": "Could not save, try again."
+ },
+ "sample": {
+  "message": "Sample data"
+ },
+ "meeting": {
+  "message": "Meeting"
+ },
+ "updated": {
+  "message": "Updated $p1$",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "optTitle": {
+  "message": "TTVH2 Tasks settings"
+ },
+ "optSite": {
+  "message": "Site address"
+ },
+ "optSiteHelp": {
+  "message": "Defaults to the official site. Change only when told to."
+ },
+ "optAuto": {
+  "message": "Show the widget on every site automatically"
+ },
+ "optHidden": {
+  "message": "Sites where the widget is hidden"
+ },
+ "optNone": {
+  "message": "No hidden sites."
+ },
+ "optRemove": {
+  "message": "Unhide"
+ },
+ "optSaved": {
+  "message": "Saved."
+ },
+ "optPermDenied": {
+  "message": "Access to this address was not granted."
+ },
+ "outdated": {
+  "message": "The site does not support the extension yet. The site must be updated first, then try again."
+ }
+}
