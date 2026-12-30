@@ -208,6 +208,7 @@ export async function moveTask(input: { day: string; adhocId: number; toDay: str
   const reason = clip(input.reason, 120);
   if (!a || a.archivedAt || a.personId !== user.id) return fail("forbidden");
   if (!ISO_DAY.test(input.day) || !ISO_DAY.test(input.toDay) || input.toDay === input.day || !adhocOn(a, input.day)) return fail("invalid");
+  await loadConfig(); // days off
   if (!isWorkday(input.toDay)) return fail("weekend");
   if (note.length < 5 || !reason) return fail("reason");
   if (await locked(user.id, input.day)) return fail("locked");
@@ -234,6 +235,7 @@ export async function checkOut(input: { day: string }): Promise<Result> {
   const d = await getData();
   const { list } = await serverDay(d, user.id, input.day);
   const left = list.filter((t) => t.status !== "done");
+  await loadConfig(); // days off
   const to = nextWorkday(input.day);
   const moved: DayState["moved"] = [];
   // Standard tasks cannot move: unfinished ones stay on the day as not done.

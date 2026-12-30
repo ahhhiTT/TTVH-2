@@ -45,8 +45,9 @@ running Planning, Execution (checklist, SLA) and Report, plus career path / L&D.
   are stored (`tk_*` tables, `scripts/tasks/schema.sql`). Point rules confirmed by the Director
   16/12/2026: Cấp 1..6 = 0,5/1/2/4/6/8 Point, Meeting/Learning = minutes / 15, target 32, warning 40.
   A date-based task on a non-working day moves to the working day before (D+1 follow-ups: the
-  working day after). Only primary Growth PIC stores generate tasks. Factor H, holidays and Lark
-  calendar sync are TBD. Catalogue is edited on `/settings/tasks`.
+  working day after). Only primary Growth PIC stores generate tasks. Days off (`Settings.holidays`, edited
+  on `/settings/tasks`, default 1/1/2027) are not working days even on a double-day sale (`setHolidays`).
+  Factor H and Lark calendar sync are TBD. Catalogue is edited on `/settings/tasks`.
   Deadline (SLA) = task end rounded up to the next full hour (`dueOf`, 9:05 -> 10:00); tasks outside working hours
   (start before 8:00 or end after 17:30) are due 24:00. A task is late when not done by then. The list's "Khung giờ" grouping is by deadline.
   New tasks: store "all" (`ALL_STORES`) makes one task per Growth PIC store of each receiver; an
