@@ -14,7 +14,7 @@ import { dictionaries } from "../i18n/dictionaries";
 import { botConfigured, sendCard } from "../lark-bot";
 import { assignCard, recipientOf, runSlot, SLOTS, type Slot } from "./notify";
 import { audit, loadConfig } from "./store";
-import { vnNow } from "./time";
+import { isoDay, parseDay, vnNow } from "./time";
 import type { Adhoc, CalendarRules, Level, LevelCode, Settings } from "./types";
 
 const LEVELS = ["C1", "C2", "C3", "C4", "C5", "C6"];
@@ -108,7 +108,18 @@ export async function saveSettings(formData: FormData) {
   const cfg = await loadConfig();
   const num = (k: string) => Number(String(formData.get(k) ?? "").replace(",", "."));
   const levels: Level[] = LEVELS.map((c) => ({ code: c as LevelCode, minutes: num(`min|${c}`), points: num(`pt|${c}`) }));
-  const next: Settings = { ...cfg.settings, target: num("target"), warn: num("warn"), levels };
+  // Days off: one per line, dd/mm/yyyy or yyyy-mm-dd.
+  const holidays: string[] = [];
+  for (const raw of String(formData.get("holidays") ?? "").split(/[\n,;]+/)) {
+    const v = raw.trim();
+    if (!v) continue;
+    const m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/) ?? null;
+    const iso = m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : v;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || isoDay(parseDay(iso)) !== iso) redirect(back("settings", "err=holiday"));
+    if (!holidays.includes(iso)) holidays.push(iso);
+  }
+  holidays.sort();
+  const next: Settings = { ...cfg.settings, target: num("target"), warn: num("warn"), levels, holidays };
   const ok =
     next.target > 0 && next.target <= 100 && next.warn >= next.target && next.warn <= 200 && levels.every((l) => Number.isFinite(l.minutes) && l.minutes > 0 && l.minutes <= 480 && Number.isFinite(l.points) && l.points >= 0 && l.points <= 40);
   if (!ok) redirect(back("settings", "err=invalid"));

@@ -19,6 +19,9 @@ export const DEFAULT_SETTINGS: Settings = {
   target: 32, // Point per person per day
   warn: 40, // above this the leader reviews the day
   levels: DEFAULT_LEVELS,
+  // 1/1/2027: no work although it is a double-day sale (Hoài, 28/12/2026). Other days off
+  // are added by the Director on /settings/tasks.
+  holidays: ["2027-01-01"],
 };
 
 // Working hours (minutes from 00:00): 08:00-12:00 and 13:30-17:30.
