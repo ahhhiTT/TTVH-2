@@ -18,6 +18,7 @@ import { isLeader, visibleUserIds } from "../rbac";
 import { END_OF_DAY } from "./catalog";
 import { buildDay, roundPt, summarize } from "./engine";
 import { INTERNAL, personState } from "./load";
+import { type Fail, recordRun } from "./notify-log";
 import { loadConfig, loadState } from "./store";
 import { dmy, hm, isWorkday, nextWorkday, parseDay, vnNow } from "./time";
 import type { Adhoc, AnyLevel, Delegation, TaskItem } from "./types";
@@ -52,14 +53,15 @@ function storeName(d: Data, id: string | null) {
   return plain(d.getStore(id)?.name ?? N.noStore);
 }
 
-type Outcome = { sent: number; skipped: number; failed: number; errors: string[] };
-const outcome = (): Outcome => ({ sent: 0, skipped: 0, failed: 0, errors: [] });
+type Outcome = { sent: number; skipped: number; failed: number; errors: string[]; fails: Fail[] };
+const outcome = (): Outcome => ({ sent: 0, skipped: 0, failed: 0, errors: [], fails: [] });
 async function deliver(o: Outcome, user: User, c: ReturnType<typeof card>) {
   const r: SendResult = await sendCard(recipientOf(user), c);
   if (r.ok) o.sent++;
   else {
     o.failed++;
     if (!o.errors.includes(r.error)) o.errors.push(r.error);
+    o.fails.push({ personId: user.id, name: user.name, error: r.error });
   }
 }
 
@@ -107,6 +109,7 @@ export async function notifyAssigned(assignerId: string, made: Adhoc[]) {
     await deliver(o, user, assignCard(d, assigner, given.filter((a) => a.personId === personId)));
   }
   if (o.failed) console.error("[tasks-notify] assign", o);
+  await recordRun(d, "assign", o);
 }
 
 // A Growth PIC handed a standard task to this Growth Support.
@@ -130,6 +133,7 @@ export async function notifyDelegated(x: Delegation, taskName: string) {
     }),
   );
   if (o.failed) console.error("[tasks-notify] delegate", o);
+  await recordRun(d, "deleg", o);
 }
 
 // ---------- scheduled kinds ----------
@@ -185,8 +189,8 @@ function hourCard(d: Data, items: TaskItem[], due: number, test: boolean) {
 function outCard(p: Person, day: string, target: number, test: boolean) {
   const s = summarize(p.list);
   // Tasks due at 24:00 (after hours) are still on time at 17:15, so they are left out.
-  const open = p.list.filter((x) => x.status !== "done" && x.due !== END_OF_DAY);
-  const fixed = open.filter((x) => x.src === "std").length;
+  const open = p.list.filter((x) => x.status !== "done" && x.status !== "na" && x.due !== END_OF_DAY);
+  const fixed = open.filter((x) => x.src === "std" || x.src === "lark").length;
   const adhoc = open.length - fixed;
   const lines: string[] = [];
   if (fixed) lines.push(fill(N.outFixed, { n: fixed }));
@@ -239,6 +243,12 @@ export async function syncAll(day: string, fresh: number) {
 }
 
 export async function runSlot(slot: Slot, opts: { only?: string; test?: boolean } = {}) {
+  const r = await runSlotInner(slot, opts);
+  if (!opts.test && "fails" in r) await recordRun(await getData(), slot, r);
+  return r;
+}
+
+async function runSlotInner(slot: Slot, opts: { only?: string; test?: boolean }) {
   const o = outcome();
   const { day, minute } = vnNow();
   if (!opts.test && !isWorkday(day)) return { ...o, note: "not a working day" };
@@ -270,10 +280,10 @@ export async function runSlot(slot: Slot, opts: { only?: string; test?: boolean 
       if (p.out && !test) o.skipped++;
       else await deliver(o, p.user, outCard(p, day, target, test));
     } else {
-      const open = (due: number) => p.list.filter((x) => x.due === due && x.status !== "done");
+      const open = (due: number) => p.list.filter((x) => x.due === due && x.status !== "done" && x.status !== "na");
       let due = comingDue;
       // A test with nothing due in the coming hour shows the first deadline that still has open tasks.
-      if (test && !open(due).length) due = Math.min(...p.list.filter((x) => x.due !== null && x.status !== "done").map((x) => x.due!), comingDue);
+      if (test && !open(due).length) due = Math.min(...p.list.filter((x) => x.due !== null && x.status !== "done" && x.status !== "na").map((x) => x.due!), comingDue);
       const items = open(due);
       if (!items.length && !test) o.skipped++;
       else await deliver(o, p.user, hourCard(d, items, due, test));
