@@ -51,11 +51,13 @@ const iso = (sec: number | undefined) => (sec ? new Date(Date.now() + sec * 1000
 
 export async function saveToken(personId: string, t: UserToken) {
   const db = supabase();
-  if (!db || !t.refresh_token) return false;
+  if (!db || !t.access_token) return false;
   const now = new Date().toISOString();
   const { error } = await db.from("lark_tokens").upsert({
     person_id: personId,
-    refresh_token: seal(t.refresh_token),
+    // Empty when Lark gave no refresh token (offline_access not granted): a temporary
+    // connection that works until the access token expires (about 2 hours).
+    refresh_token: seal(t.refresh_token ?? ""),
     refresh_expires_at: iso(t.refresh_token_expires_in),
     access_token: seal(t.access_token),
     access_expires_at: iso(t.expires_in),
@@ -74,15 +76,17 @@ export interface CalStatus {
   connected: boolean;
   lastSync: string | null;
   error: string | null;
+  temp: boolean; // no refresh token: works ~2 hours, then needs reconnecting
 }
 
 export async function calendarStatus(personId: string): Promise<CalStatus> {
   const db = supabase();
   const configured = Boolean(db && process.env.LARK_APP_ID && process.env.LARK_APP_SECRET);
-  if (!db || !configured) return { configured, connected: false, lastSync: null, error: null };
-  const { data, error } = await db.from("lark_tokens").select("revoked_at,last_sync_at,last_error").eq("person_id", personId).maybeSingle();
-  if (error) return { configured: false, connected: false, lastSync: null, error: null }; // schema_v3 not run
-  return { configured, connected: !!data && !data.revoked_at, lastSync: data?.last_sync_at ?? null, error: data?.last_error ?? null };
+  if (!db || !configured) return { configured, connected: false, lastSync: null, error: null, temp: false };
+  const { data, error } = await db.from("lark_tokens").select("revoked_at,last_sync_at,last_error,refresh_token").eq("person_id", personId).maybeSingle();
+  if (error) return { configured: false, connected: false, lastSync: null, error: null, temp: false }; // schema_v3 not run
+  const connected = !!data && !data.revoked_at;
+  return { configured, connected, lastSync: data?.last_sync_at ?? null, error: data?.last_error ?? null, temp: connected && !unseal(data?.refresh_token) };
 }
 
 export async function disconnect(personId: string) {

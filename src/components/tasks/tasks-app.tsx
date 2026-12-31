@@ -661,12 +661,12 @@ export function TasksApp({ bundle, t }: { bundle: Bundle; t: T }) {
 
 function DateNav({ day, today, t, onGo }: { day: string; today: string; t: T; onGo: (d: string) => void }) {
   const quick = [
-    { d: addDays(today, -1), label: t.yesterday, cls: "hidden sm:inline-flex" },
-    { d: today, label: t.today, cls: "" },
-    { d: addDays(today, 1), label: t.tomorrow, cls: "hidden sm:inline-flex" },
+    { d: addDays(today, -1), label: t.yesterday },
+    { d: today, label: t.today },
+    { d: addDays(today, 1), label: t.tomorrow },
   ];
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex flex-wrap items-center gap-1.5">
       <button className={cx("inline-flex", btn("secondary", "icon"))} aria-label={t.prevDay} onClick={() => onGo(addDays(day, -1))}>
         <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
           <path d="M8.5 3 L4.5 7 L8.5 11" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
@@ -678,7 +678,15 @@ function DateNav({ day, today, t, onGo }: { day: string; today: string; t: T; on
           type="date"
           value={day}
           onChange={(e) => e.target.value && onGo(e.target.value)}
-          className="tabular h-9 rounded-full border border-hairline-strong bg-canvas px-3 text-[13px] font-semibold text-ink"
+          // Click anywhere on the field (not only the small icon) to open the calendar.
+          onClick={(e) => {
+            try {
+              e.currentTarget.showPicker?.();
+            } catch {
+              // showPicker is not allowed in some frames; the native icon still works.
+            }
+          }}
+          className="tabular h-9 cursor-pointer rounded-full border border-hairline-strong bg-canvas px-3 text-[13px] font-semibold text-ink hover:border-ink/30"
         />
       </label>
       <button className={cx("inline-flex", btn("secondary", "icon"))} aria-label={t.nextDay} onClick={() => onGo(addDays(day, 1))}>
@@ -686,13 +694,16 @@ function DateNav({ day, today, t, onGo }: { day: string; today: string; t: T; on
           <path d="M8.5 3 L4.5 7 L8.5 11" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
-      {quick.map((q) =>
-        q.d === day ? null : (
-          <button key={q.label} className={cx(q.cls || "inline-flex", btn("secondary", "sm"))} onClick={() => onGo(q.d)}>
-            {q.label}
-          </button>
-        ),
-      )}
+      {quick.map((q) => (
+        <button
+          key={q.label}
+          aria-pressed={q.d === day}
+          className={cx("inline-flex", btn(q.d === day ? "primary" : "secondary", "sm"))}
+          onClick={() => q.d !== day && onGo(q.d)}
+        >
+          {q.label}
+        </button>
+      ))}
     </div>
   );
 }
