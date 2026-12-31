@@ -31,14 +31,15 @@ async function tenantToken(): Promise<string> {
 
 export type CardColor = "blue" | "orange" | "yellow" | "green" | "red";
 
-// Lark message card: coloured header, markdown body, optional link button.
-export function card(o: { color: CardColor; title: string; body: string; button?: { text: string; url: string } }) {
+// Lark message card: coloured header, markdown body, optional small grey note and link button.
+export function card(o: { color: CardColor; title: string; body: string; note?: string; button?: { text: string; url: string; primary?: boolean } }) {
   return {
     config: { wide_screen_mode: true },
     header: { template: o.color, title: { tag: "plain_text", content: o.title } },
     elements: [
       { tag: "markdown", content: o.body },
-      ...(o.button ? [{ tag: "action", actions: [{ tag: "button", type: "default", text: { tag: "plain_text", content: o.button.text }, url: o.button.url }] }] : []),
+      ...(o.note ? [{ tag: "note", elements: [{ tag: "lark_md", content: o.note }] }] : []),
+      ...(o.button ? [{ tag: "action", actions: [{ tag: "button", type: o.button.primary ? "primary" : "default", text: { tag: "plain_text", content: o.button.text }, url: o.button.url }] }] : []),
     ],
   };
 }
