@@ -44,12 +44,18 @@ export function CalendarBar({ status, result, t }: { status: NonNullable<Bundle[
         <span className="text-[13px] font-semibold text-ink">{t.calTitle}</span>
         <span className="min-w-0 flex-1 text-xs text-body">
           {!status.configured ? t.calNotReady : status.connected ? fill(t.calOn, { t: status.lastSync ? when(status.lastSync) : t.calNever }) : t.calOff}
-          {status.connected && status.error && <span className="ml-1 text-warning">{t.calLastError}</span>}
+          {status.connected && status.temp && <span className="ml-1 font-medium text-warning">{t.calTemp}</span>}
+          {status.connected && status.error && <span className="ml-1 text-warning">{status.error === "reconnect" ? t.calExpired : t.calLastError}</span>}
           {msg && <span className="ml-1 font-medium text-ink">{msg}</span>}
         </span>
         {status.configured &&
           (status.connected ? (
             <span className="flex gap-1.5">
+              {status.temp && (
+                <a href="/auth/lark?calendar=1" className={cx("inline-flex", btn("secondary", "sm"))}>
+                  {t.calReconnect}
+                </a>
+              )}
               <button className={btn("secondary", "sm")} onClick={sync} disabled={pending}>
                 {pending ? t.calSyncing : t.calSync}
               </button>

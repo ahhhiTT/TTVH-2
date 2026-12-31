@@ -66,7 +66,7 @@ export interface Bundle {
   delegations: Delegation[]; // hand-overs touching the person shown
   supportStores: StoreRef[]; // stores of tasks handed to them
   calendar: CalEvent[]; // synced Lark Calendar events of the person shown
-  calStatus: { configured: boolean; connected: boolean; lastSync: string | null; error: string | null } | null; // own day only
+  calStatus: { configured: boolean; connected: boolean; lastSync: string | null; error: string | null; temp: boolean } | null; // own day only
   larkResult: string | null; // outcome of "Kết nối lịch Lark" (?lark=)
   supports: Record<string, { id: string; name: string }[]>; // Growth Support per own PIC store, for the day
   lateQueue: LateReviewRow[] | null; // leader: late reasons to review

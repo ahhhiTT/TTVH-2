@@ -29,11 +29,13 @@ export async function GET(request: NextRequest) {
   if (result.calendar) {
     const me = await getCurrentUser();
     if (!me || me.id !== result.user.id) redirect("/tasks?lark=mismatch");
-    // Without a refresh token (offline_access not enabled on the app) the calendar cannot be read later.
-    if (!result.token.refresh_token) redirect("/tasks?lark=scope");
+    // Lark returns a refresh token only when the app has the offline_access permission.
+    // Without it the connection still works until the access token expires (~2 hours).
+    const temp = !result.token.refresh_token;
+    if (temp) console.warn("lark calendar: no refresh_token, granted scope =", result.token.scope ?? "(none)");
     if (!(await saveToken(me.id, result.token))) redirect("/tasks?lark=setup");
     const sync = await syncCalendar(me.id, vnNow().day);
-    redirect(sync.ok ? "/tasks?lark=connected" : "/tasks?lark=sync_failed");
+    redirect(!sync.ok ? "/tasks?lark=sync_failed" : temp ? "/tasks?lark=temp" : "/tasks?lark=connected");
   }
   await logAttempt(result.email, true);
   await startSession(result.user.id);
