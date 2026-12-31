@@ -367,7 +367,7 @@ export function TaskList(p: Props) {
   };
 
   const section = (label: string, rs: Row[], open: boolean | null, toggle: (() => void) | null, tone: string, hint?: string, mode: "late" | "plain" = "plain") => (
-    <div className="mb-3">
+    <div className="mb-3 scroll-mt-24" id={mode === "late" ? "tk-late" : undefined}>
       {toggle ? (
         <button className="mb-1.5 flex w-full items-center gap-2 py-1 text-left" aria-expanded={!!open} onClick={toggle}>
           <span className="text-sm font-semibold text-ink">{label}</span>

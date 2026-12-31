@@ -223,5 +223,87 @@
  },
  "needReason": {
   "message": "Task này đã trễ hạn và trang web vẫn đang yêu cầu lý do trễ. Tick trên trang Công việc, hoặc đợi web cập nhật bản bỏ lý do trễ."
+ },
+ "newTask": {
+  "message": "Tạo task"
+ },
+ "ntName": {
+  "message": "Tên việc cần làm"
+ },
+ "ntStore": {
+  "message": "Store"
+ },
+ "ntNoStore": {
+  "message": "Không gắn store"
+ },
+ "ntLevel": {
+  "message": "Cấp độ"
+ },
+ "ntLevelOpt": {
+  "message": "Cấp $p1$ · $p2$ P · $p3$'",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   },
+   "p3": {
+    "content": "$3"
+   }
+  }
+ },
+ "ntTime": {
+  "message": "Giờ bắt đầu (hôm nay)"
+ },
+ "ntNoTime": {
+  "message": "Chưa xếp giờ"
+ },
+ "ntCreate": {
+  "message": "Tạo"
+ },
+ "ntCreated": {
+  "message": "Đã tạo task."
+ },
+ "catNewTask": {
+  "message": "Việc mới à, cố lên!"
+ },
+ "barAria": {
+  "message": "Đúng hạn $p1$ P, xong trễ $p2$ P, $p3$ việc đang trễ",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   },
+   "p3": {
+    "content": "$3"
+   }
+  }
+ },
+ "lgOnTime": {
+  "message": "Đúng hạn $p1$ P",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "lgDoneLate": {
+  "message": "Xong trễ $p1$ P",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "lgOpenLate": {
+  "message": "Còn $p1$ việc trễ",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
  }
 }

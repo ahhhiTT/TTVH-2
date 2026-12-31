@@ -24,6 +24,7 @@ export interface ExtTask {
   pts: number;
   status: string;
   late: boolean;
+  doneLate: boolean; // ticked after its deadline (counted late; objective lates count as on time)
   meeting: boolean;
 }
 
@@ -43,6 +44,7 @@ export async function extDay(d: Data, user: User, day: string, locale: string) {
     pts: t.pts,
     status: t.status,
     late: t.late,
+    doneLate: t.status === "done" && !!t.lateLabel && t.lateKind !== "objective",
     meeting: t.level === "LARK",
   }));
   // Groups by deadline, as the "Khung giờ" view on /tasks.
@@ -53,6 +55,9 @@ export async function extDay(d: Data, user: User, day: string, locale: string) {
   }
   return {
     me: { id: user.id, name: user.name },
+    // For "Tạo task" in the widget: own Growth PIC stores and the Point levels.
+    stores: (state.stores ?? []).map((x) => ({ id: x.id, label: x.short })),
+    levels: cfg.settings.levels.map((l) => ({ code: l.code, minutes: l.minutes, points: l.points })),
     locale, // the widget follows the language chosen on the site
     day,
     today,

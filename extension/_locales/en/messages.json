@@ -223,5 +223,87 @@
  },
  "needReason": {
   "message": "This task is late and the site still asks for a late reason. Tick it on the Tasks page, or wait for the site update that drops late reasons."
+ },
+ "newTask": {
+  "message": "New task"
+ },
+ "ntName": {
+  "message": "What do you need to do"
+ },
+ "ntStore": {
+  "message": "Store"
+ },
+ "ntNoStore": {
+  "message": "No store"
+ },
+ "ntLevel": {
+  "message": "Level"
+ },
+ "ntLevelOpt": {
+  "message": "L$p1$ · $p2$ P · $p3$'",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   },
+   "p3": {
+    "content": "$3"
+   }
+  }
+ },
+ "ntTime": {
+  "message": "Start time (today)"
+ },
+ "ntNoTime": {
+  "message": "No time yet"
+ },
+ "ntCreate": {
+  "message": "Create"
+ },
+ "ntCreated": {
+  "message": "Task created."
+ },
+ "catNewTask": {
+  "message": "A new one? You got this!"
+ },
+ "barAria": {
+  "message": "On time $p1$ P, done late $p2$ P, $p3$ tasks late",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   },
+   "p3": {
+    "content": "$3"
+   }
+  }
+ },
+ "lgOnTime": {
+  "message": "On time $p1$ P",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "lgDoneLate": {
+  "message": "Done late $p1$ P",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "lgOpenLate": {
+  "message": "$p1$ tasks late",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
  }
 }

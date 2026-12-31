@@ -143,11 +143,12 @@ export function NewTaskDialog(p: {
   suggestions: Suggestion[];
   levels: Level[];
   levelMinutes: (c: LevelCode) => number;
+  initialName?: string;
   onClose: () => void;
   onSubmit: (task: NewTask) => void;
 }) {
   const { t } = p;
-  const [name, setName] = useState("");
+  const [name, setName] = useState(p.initialName ?? "");
   const [storeId, setStoreId] = useState("");
   const [goal, setGoal] = useState("");
   const [group, setGroup] = useState(AD_HOC_GROUPS[0]);

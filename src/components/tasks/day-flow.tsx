@@ -2,10 +2,10 @@
 
 import { DAY_END, DAY_START } from "@/lib/tasks/catalog";
 import type { DaySummary } from "@/lib/tasks/engine";
-import { hm } from "@/lib/tasks/time";
+import { dm, hm, lateLabel } from "@/lib/tasks/time";
 import type { Settings, StoreRef, TaskItem } from "@/lib/tasks/types";
 import { cx } from "../ui";
-import { btn, CheckMark, fill, pct0, pts, type T } from "./parts";
+import { btn, CheckMark, fill, LateMark, pct0, pts, type T } from "./parts";
 
 // Three steps of a day (lock plan, work, check-out) and what to do now / next.
 export function DayFlow(p: {
@@ -83,6 +83,29 @@ export function DayFlow(p: {
     </div>
   );
   const lateN = p.list.filter((x) => x.late).length;
+  // Late tasks still open: counted late on the progress bar and in the report (no reason asked).
+  const lateOpen = p.list.filter((x) => x.late && x.status !== "done").sort((a, b) => (a.due ?? 0) - (b.due ?? 0));
+  const lateBy = (x: TaskItem) => (p.day < p.today ? fill(t.lateFrom, { d: dm(p.day) }) : fill(t.lateBy, { t: lateLabel(Math.max(1, p.now - (x.due ?? p.now))) }));
+  const lateItem = (x: TaskItem) => (
+    <div key={x.key} className="flex min-w-0 items-center gap-3 py-1.5">
+      {!p.readOnly && !checked && (
+        <button
+          className="grid size-5 shrink-0 place-items-center rounded-md border-[1.5px] border-[var(--late)] bg-canvas hover:border-success"
+          aria-label={`${t.tickAria}: ${x.name}`}
+          onClick={(e) => p.onTick([x.key], { x: e.clientX, y: e.clientY })}
+        />
+      )}
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-sm font-medium text-ink" title={x.name}>
+          {x.name}
+        </div>
+        <div className="tabular text-xs text-body">
+          {x.due !== null && <>{fill(t.lateDue, { t: hm(x.due) })} · </>}
+          <span className="font-semibold text-warning">{lateBy(x)}</span> · {label(x)} · {pts(x.pts)} P
+        </div>
+      </div>
+    </div>
+  );
   let left: React.ReactNode = null;
   let right: React.ReactNode = null;
   if (p.day > p.today) {
@@ -185,6 +208,23 @@ export function DayFlow(p: {
         <div className="mt-3 grid gap-x-6 gap-y-3 border-t border-hairline pt-3 md:grid-cols-2">
           <div className="min-w-0">{left}</div>
           <div className="min-w-0">{right}</div>
+        </div>
+      )}
+      {p.day <= p.today && lateOpen.length > 0 && (
+        <div className="mt-3 rounded-xl border border-[var(--late)] bg-[color-mix(in_oklab,var(--late)_10%,transparent)] px-3 py-2.5">
+          <div className="flex items-center justify-between gap-3">
+            <h4 className="flex items-center gap-1.5 text-xs font-semibold text-warning">
+              <LateMark size={9} />
+              {fill(t.lateBlockTitle, { n: lateOpen.length })}
+            </h4>
+            <a href="#tk-late" className="text-[13px] font-semibold text-link hover:underline">
+              {t.lateBlockAll}
+            </a>
+          </div>
+          <p className="mt-0.5 text-xs text-body">{t.lateBlockHint}</p>
+          <div className="mt-1 grid grid-cols-1 gap-x-6 md:grid-cols-2 [&>*+*]:border-t [&>*+*]:border-dashed [&>*+*]:border-hairline-strong md:[&>*:nth-child(2)]:border-t-0">
+            {lateOpen.slice(0, 4).map(lateItem)}
+          </div>
         </div>
       )}
     </section>

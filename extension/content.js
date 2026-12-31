@@ -58,6 +58,21 @@
   .bar { height: 8px; border-radius: 999px; background: var(--soft); overflow: hidden; margin: 8px 0 6px; position: relative; }
   .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--blue); transition: width .5s cubic-bezier(.2,.7,.2,1); }
   .bar i.ok { background: var(--ok); }
+  .bar i.lt { background: var(--late); border-radius: 0; }
+  .bar i.ol { border-radius: 0; background: repeating-linear-gradient(135deg, var(--late) 0 3px, transparent 3px 6px); opacity: .9; }
+  .lg { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 11px; color: var(--body); margin-bottom: 4px; }
+  .lg span { display: inline-flex; align-items: center; gap: 4px; }
+  .lg i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
+  .lg .a { background: var(--blue); }
+  .lg .b { background: var(--late); clip-path: polygon(50% 0, 100% 100%, 0 100%); border-radius: 0; }
+  .lg .c { background: repeating-linear-gradient(135deg, var(--late) 0 2px, transparent 2px 4px); outline: 1px solid var(--late); }
+  .nt { padding: 10px 14px 12px; border-bottom: 1px solid var(--line); display: grid; gap: 8px; background: var(--soft); }
+  .nt input, .nt select { width: 100%; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 0 8px; font-size: 13px; }
+  .nt .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .nt label { display: grid; gap: 3px; font-size: 11px; font-weight: 600; color: var(--body); }
+  .nt .bt { display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
+  .nt .bt span { flex: 1; font-size: 11.5px; color: var(--lateText); }
+  .ok-msg { padding: 6px 14px; font-size: 12px; color: var(--ok); font-weight: 600; }
   .meta { color: var(--body); font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px 10px; }
   .meta .lt { color: var(--lateText); font-weight: 600; }
   .due { margin-top: 8px; font-size: 12px; color: var(--body); }
@@ -145,6 +160,7 @@
   const ICON = {
     min: '<svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 7h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
     x: '<svg width="14" height="14" viewBox="0 0 14 14"><path d="M4 4l6 6M10 4l-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+    plus: '<svg width="14" height="14" viewBox="0 0 14 14"><path d="M7 2.5v9M2.5 7h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
     re: '<svg width="14" height="14" viewBox="0 0 14 14"><path d="M11.5 7a4.5 4.5 0 1 1-1.3-3.2M11.5 2v2.5H9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     out: '<svg width="14" height="14" viewBox="0 0 14 14"><path d="M8 2.5h3.5V6M11.5 2.5L6.5 7.5M10 8.5v3H2.5V4h3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     check: '<svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 6.3 L5 8.6 L9.6 3.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -200,7 +216,7 @@
   root.innerHTML = `<style>${CSS}</style><div class="ui"></div><div class="w roofw" hidden><div class="roof"></div></div>`;
   const ui = root.querySelector(".ui");
 
-  const state = { open: false, cat: true, data: null, error: null, at: 0, ask: null, busy: new Set(), err: null, pos: { corner: "br", x: 20, y: 20 } };
+  const state = { form: { open: false, name: "", store: "", level: "C2", start: "", err: "", busy: false }, okMsg: "", open: false, cat: true, data: null, error: null, at: 0, ask: null, busy: new Set(), err: null, pos: { corner: "br", x: 20, y: 20 } };
 
   function place() {
     const { corner, x, y } = state.pos;
@@ -235,6 +251,44 @@
     return { due, mins: due - now };
   }
 
+  // Point bar: on time (blue / green at target), done late (yellow), still late and open (yellow stripes).
+  function bar(d) {
+    const items = d.groups.flatMap((g) => g.items);
+    const sum = (f) => items.filter(f).reduce((a, t) => a + t.pts, 0);
+    const onTime = sum((t) => t.status === "done" && !t.doneLate);
+    const doneLate = sum((t) => t.status === "done" && t.doneLate);
+    const openLate = sum((t) => t.status !== "done" && t.late);
+    const scale = Math.max(d.target || 1, onTime + doneLate + openLate);
+    const w = (v) => `${Math.min(100, (v / scale) * 100)}%`;
+    const reached = onTime + doneLate >= d.target;
+    const lateTasks = items.filter((t) => t.status !== "done" && t.late).length;
+    return `<div class="bar" role="img" aria-label="${esc(T("barAria", pt(onTime), pt(doneLate), lateTasks))}">
+        <i class="${reached && !doneLate ? "ok" : ""}" style="width:${w(onTime)}"></i>
+        <i class="lt" style="left:${w(onTime)};width:${w(doneLate)}"></i>
+        <i class="ol" style="left:${w(onTime + doneLate)};width:${w(openLate)}"></i></div>
+      ${doneLate || openLate ? `<div class="lg"><span><i class="a"></i>${esc(T("lgOnTime", pt(onTime)))}</span>${doneLate ? `<span><i class="b"></i>${esc(T("lgDoneLate", pt(doneLate)))}</span>` : ""}${openLate ? `<span><i class="c"></i>${esc(T("lgOpenLate", lateTasks))}</span>` : ""}</div>` : ""}`;
+  }
+
+  // "Tạo task": name, store, level, optional time (today). Values live in state so a refresh keeps them.
+  function slots(now) {
+    const out = [];
+    for (let m = Math.max(480, Math.ceil(now / 15) * 15); m <= 1035; m += 15) out.push(m);
+    return out;
+  }
+  function newForm(d) {
+    const f = state.form;
+    const lv = d.levels || [];
+    return `<form class="nt" data-f>
+      <input name="name" maxlength="300" placeholder="${esc(T("ntName"))}" value="${esc(f.name)}" required>
+      <div class="two">
+        <label>${esc(T("ntStore"))}<select name="store"><option value="">${esc(T("ntNoStore"))}</option>${(d.stores || []).map((x) => `<option value="${esc(x.id)}" ${f.store === x.id ? "selected" : ""}>${esc(x.label)}</option>`).join("")}</select></label>
+        <label>${esc(T("ntLevel"))}<select name="level">${lv.map((l) => `<option value="${esc(l.code)}" ${f.level === l.code ? "selected" : ""}>${esc(T("ntLevelOpt", l.code.slice(1), pt(l.points), l.minutes))}</option>`).join("")}</select></label>
+      </div>
+      <label>${esc(T("ntTime"))}<select name="start"><option value="">${esc(T("ntNoTime"))}</option>${slots(vnMinute()).map((m) => `<option value="${m}" ${String(f.start) === String(m) ? "selected" : ""}>${hm(m)}</option>`).join("")}</select></label>
+      <div class="bt"><span role="alert">${esc(f.err || "")}</span><button type="button" class="btn" data-a="ntCancel">${esc(T("cancel"))}</button><button class="btn pr" ${f.busy ? "disabled" : ""}>${esc(T("ntCreate"))}</button></div>
+    </form>`;
+  }
+
   function render() {
     const d = state.data;
     const wrap = `<div class="w">`;
@@ -263,15 +317,16 @@
       body = `<div class="msg">…</div>`;
     } else {
       const s = d.summary;
-      const ratio = d.target ? s.earned / d.target : 0;
       const nd = nextDue(d);
       body += `<div class="sm">
         <div class="row"><div class="big">${esc(pt(s.earned))} <span>/ ${esc(d.target)} P</span></div>
-          <div class="meta">${esc(T("plan", pt(s.plan)))}</div></div>
-        <div class="bar"><i class="${ratio >= 1 ? "ok" : ""}" style="width:${Math.min(100, ratio * 100)}%"></i></div>
+          <div class="meta">${esc(T("plan", pt(s.plan)))}${d.sample ? `<span class="tag">${esc(T("sample"))}</span>` : ""}</div></div>
+        ${bar(d)}
         <div class="meta"><span>${esc(T("doneOf", s.done, s.n))}</span>${s.late ? `<span class="lt">&#9670; ${esc(T("late", s.late))}</span>` : ""}</div>
         ${nd ? `<div class="due">${esc(T("nextDue", ""))}<b>${esc(hm(nd.due))}</b> · ${nd.mins > 0 ? esc(T("left", nd.mins >= 60 ? `${Math.floor(nd.mins / 60)}h${pad(nd.mins % 60)}` : `${nd.mins}'`)) : `<span class="od">${esc(T("overdue"))}</span>`}</div>` : ""}
       </div>`;
+      if (state.form.open && !d.checkedOut) body += newForm(d);
+      if (state.okMsg) body += `<div class="ok-msg" role="status">${esc(state.okMsg)}</div>`;
       if (!d.workday) body += `<div class="msg">${esc(T("notWorkday"))}</div>`;
       else if (!s.n) body += `<div class="msg">${esc(T("noTasks"))}</div>`;
       else {
@@ -303,11 +358,13 @@
     // Keep the list where the person scrolled it, and keep focus on the box they used.
     const prevTop = ui.querySelector(".ls")?.scrollTop ?? 0;
     const focusKey = root.activeElement?.dataset?.k;
+    const focusField = root.activeElement?.closest?.("[data-f]") ? root.activeElement.name : null;
     const enter = state.enter;
     state.enter = false;
     ui.innerHTML = `${wrap}<div class="pw${state.cat ? "" : " nocat"}"><div class="p${enter ? " enter" : ""}" role="dialog" aria-label="${esc(T("name"))}">
       <div class="hd" data-drag>
-        <div class="t">${esc(T("today"))}<small>${esc(day)}</small>${d && d.sample ? `<span class="tag">${esc(T("sample"))}</span>` : ""}</div>
+        <div class="t">${esc(T("today"))}<small>${esc(day)}</small></div>
+        ${d && !d.checkedOut ? `<button class="ib" data-a="ntOpen" title="${esc(T("newTask"))}" aria-label="${esc(T("newTask"))}">${ICON.plus}</button>` : ""}
         <button class="ib" data-a="refresh" title="${esc(T("refresh"))}" aria-label="${esc(T("refresh"))}">${ICON.re}</button>
         <button class="ib" data-a="collapse" title="${esc(T("collapse"))}" aria-label="${esc(T("collapse"))}">${ICON.min}</button>
         <button class="ib" data-a="hide" title="${esc(T("hideSite"))}" aria-label="${esc(T("hideSite"))}">${ICON.x}</button>
@@ -320,6 +377,11 @@
     const ls = ui.querySelector(".ls");
     if (ls && !enter) ls.scrollTop = prevTop;
     if (focusKey) ui.querySelector(`.cb[data-k="${window.CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
+    if (focusField) {
+      const n = ui.querySelector(`[data-f] [name="${focusField}"]`);
+      n?.focus({ preventScroll: true });
+      if (n?.setSelectionRange) n.setSelectionRange(n.value.length, n.value.length);
+    }
     roofOn();
   }
   const toMin = (s) => (s === "24:00" ? 1440 : Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5)));
@@ -453,6 +515,9 @@
         kc = null;
         key = "";
       },
+      cheer() {
+        if (on && kc) say(T("catNewTask"), 2000);
+      },
       // A task was done: a fish drops onto the roof and the cat eats it.
       async eat(points) {
         if (!on || !kc) return;
@@ -532,10 +597,52 @@
     if (a === "expand") { state.open = true; state.enter = true; save(); render(); load(false); }
     else if (a === "collapse") { state.open = false; save(); render(); }
     else if (a === "refresh") load(true);
+    else if (a === "ntOpen") {
+      state.form.open = !state.form.open;
+      state.form.err = "";
+      if (state.form.open && !state.form.store && state.data?.stores?.length === 1) state.form.store = state.data.stores[0].id;
+      render();
+      if (state.form.open) ui.querySelector('[data-f] [name="name"]')?.focus();
+    } else if (a === "ntCancel") { state.form.open = false; render(); }
     else if (a === "open") chrome.runtime.sendMessage({ type: "open", path: "/tasks" });
     else if (a === "signin") chrome.runtime.sendMessage({ type: "open", path: "/login" });
     else if (a === "tick") doTick(b.dataset.k);
     else if (a === "hide") hideHere();
+  });
+  root.addEventListener("input", (e) => {
+    const n = e.target;
+    if (!n.closest?.("[data-f]")) return;
+    state.form[n.name] = n.value;
+  });
+  root.addEventListener("change", (e) => {
+    const n = e.target;
+    if (n.closest?.("[data-f]")) state.form[n.name] = n.value;
+  });
+  root.addEventListener("submit", async (e) => {
+    if (!e.target.matches?.("[data-f]")) return;
+    e.preventDefault();
+    const f = state.form;
+    if (!f.name.trim()) return;
+    const lv = (state.data.levels || []).find((l) => l.code === f.level);
+    const start = f.start === "" ? null : Number(f.start);
+    f.busy = true;
+    f.err = "";
+    render();
+    const r = await chrome.runtime.sendMessage({
+      type: "create",
+      task: { name: f.name.trim(), storeId: f.store || null, level: f.level, start, end: start === null ? null : Math.min(1440, start + (lv ? lv.minutes : 15)) },
+    }).catch(() => null);
+    f.busy = false;
+    if (r?.ok) {
+      state.form = { open: false, name: "", store: f.store, level: f.level, start: "", err: "", busy: false };
+      state.okMsg = T("ntCreated");
+      setTimeout(() => { state.okMsg = ""; render(); }, 2500);
+      await load(true);
+      roofCat.cheer();
+    } else {
+      f.err = r?.error === "forbidden" ? T("signin") : T("saveFail");
+      render();
+    }
   });
   root.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && state.open) { state.open = false; save(); render(); }

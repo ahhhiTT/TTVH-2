@@ -27,7 +27,7 @@ type Dlg =
   | { kind: "plan" }
   | { kind: "checkout" }
   | { kind: "move"; item: TaskItem }
-  | { kind: "new" }
+  | { kind: "new"; name?: string }
   | { kind: "paste" };
 
 export function TasksApp({ bundle, t }: { bundle: Bundle; t: T }) {
@@ -390,6 +390,23 @@ export function TasksApp({ bundle, t }: { bundle: Bundle; t: T }) {
             templates={data.templates}
             state={state}
           />
+          {!data.readOnly && !locked && (
+            <form
+              className="enter mb-3 flex items-center gap-2 rounded-full border border-hairline-strong bg-canvas p-1.5 pl-4 shadow-[0_1px_0_var(--hairline)] focus-within:border-ink/40"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const v = String(new FormData(e.currentTarget).get("q") ?? "").trim();
+                setDlg({ kind: "new", name: v });
+                e.currentTarget.reset();
+              }}
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden className="shrink-0 text-body">
+                <path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              </svg>
+              <input name="q" aria-label={t.newTask} placeholder={t.quickPh} title={t.quickHint} maxLength={300} className="h-9 min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-muted" />
+              <button className={cx("inline-flex shrink-0", btn("primary", "sm"))}>{t.newTask}</button>
+            </form>
+          )}
           <DayFlow
             t={t}
             list={list}
@@ -599,6 +616,7 @@ export function TasksApp({ bundle, t }: { bundle: Bundle; t: T }) {
           suggestions={data.suggestions}
           levels={data.settings.levels}
           levelMinutes={(c) => levelMinutes(data.settings, c)}
+          initialName={dlg.name}
           onClose={() => setDlg(null)}
           onSubmit={(task: NewTask) => {
             setDlg(null);
