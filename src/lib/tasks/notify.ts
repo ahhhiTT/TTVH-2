@@ -174,15 +174,26 @@ function planCard(p: Person, day: string, target: number, warn: number, test: bo
   });
 }
 
-function hourCard(d: Data, items: TaskItem[], due: number, test: boolean) {
-  const max = 8;
-  const lines = items.slice(0, max).map((x) => `${b(`${hm(x.start!)}–${hm(x.start! + x.dur)}`)} · ${plain(x.name)} · ${storeName(d, x.storeId)} · ${b(`${pt(x.pts)} P`)}`);
-  if (items.length > max) lines.push(fill(N.hourMore, { n: items.length - max }));
+// Short reminder: one line per task name (stores merged), the rule in a small grey note.
+function hourCard(d: Data, items: TaskItem[], due: number, minute: number, test: boolean) {
+  const groups = new Map<string, TaskItem[]>();
+  for (const x of items) groups.set(x.name, [...(groups.get(x.name) ?? []), x]);
+  const max = 5;
+  const rows = [...groups.values()];
+  const lines = rows.slice(0, max).map((g) => {
+    const stores = [...new Set(g.map((x) => x.storeId).filter(Boolean))];
+    const where = stores.length > 1 ? fill(N.hourStores, { n: stores.length }) : stores.length === 1 ? storeName(d, stores[0]!) : "";
+    return `${b(plain(g[0].name))}${where ? ` · ${where}` : ""}`;
+  });
+  if (rows.length > max) lines.push(fill(N.hourMore, { n: rows.slice(max).reduce((a, g) => a + g.length, 0) }));
+  const left = due - minute;
+  const total = items.reduce((a, x) => a + x.pts, 0);
   return card({
     color: "orange",
     title: (test ? N.testTag : "") + fill(N.hourTitle, { n: items.length, due: hm(due) }),
-    body: `${greet()}${fill(N.hourIntro, { due: hm(due) })}\n${bullets(lines)}\n\n${fill(N.hourAsk, { due: hm(due) })}`,
-    button: { text: N.hourButton, url: tasksUrl() },
+    body: `${MENTION}${left > 0 && left <= 60 ? ` · ${fill(N.hourLeft, { m: left })}` : ""}\n\n${bullets(lines)}`,
+    note: fill(N.hourNote, { due: hm(due), p: pt(total) }),
+    button: { text: N.hourButton, url: tasksUrl(), primary: true },
   });
 }
 
@@ -287,7 +298,7 @@ async function runSlotInner(slot: Slot, opts: { only?: string; test?: boolean })
       if (test && !open(due).length) due = Math.min(...p.list.filter((x) => x.due !== null && x.status !== "done" && x.status !== "na").map((x) => x.due!), comingDue);
       const items = open(due);
       if (!items.length && !test) o.skipped++;
-      else await deliver(o, p.user, hourCard(d, items, due, test));
+      else await deliver(o, p.user, hourCard(d, items, due, minute, test));
     }
   }
   return o;
