@@ -177,6 +177,14 @@
   .zz { position: absolute; font-weight: 800; font-size: 12px; color: var(--cat-line); opacity: 0; animation: zz 3s ease-out infinite; }
   @media (prefers-color-scheme: dark) { .zz { color: #d7d9df; } }
   @keyframes zz { 0% { transform: translate(0, 0); opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(18px, -30px); opacity: 0; } }
+  /* Scrollbars in the widget's own colours (thin, no arrows), light and dark. */
+  .w { --sb: color-mix(in oklab, var(--body) 35%, transparent); --sb-hover: color-mix(in oklab, var(--body) 60%, transparent); }
+  .ls, .nt, .chips { scrollbar-width: thin; scrollbar-color: var(--sb) transparent; }
+  .ls::-webkit-scrollbar, .nt::-webkit-scrollbar, .chips::-webkit-scrollbar { width: 8px; height: 8px; background: transparent; }
+  .ls::-webkit-scrollbar-track, .nt::-webkit-scrollbar-track, .chips::-webkit-scrollbar-track { background: transparent; }
+  .ls::-webkit-scrollbar-thumb, .nt::-webkit-scrollbar-thumb, .chips::-webkit-scrollbar-thumb { background: var(--sb); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
+  .ls::-webkit-scrollbar-thumb:hover, .nt::-webkit-scrollbar-thumb:hover, .chips::-webkit-scrollbar-thumb:hover { background: var(--sb-hover); background-clip: padding-box; }
+  .ls::-webkit-scrollbar-button, .nt::-webkit-scrollbar-button, .chips::-webkit-scrollbar-button { display: none; }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
   `;
 
