@@ -58,6 +58,44 @@
   .bar { height: 8px; border-radius: 999px; background: var(--soft); overflow: hidden; margin: 8px 0 6px; position: relative; }
   .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--blue); transition: width .5s cubic-bezier(.2,.7,.2,1); }
   .bar i.ok { background: var(--ok); }
+  .bar i.lt { background: var(--late); border-radius: 0; }
+  .bar i.ol { border-radius: 0; background: repeating-linear-gradient(135deg, var(--late) 0 3px, transparent 3px 6px); opacity: .9; }
+  .lg { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 11px; color: var(--body); margin-bottom: 4px; }
+  .lg span { display: inline-flex; align-items: center; gap: 4px; }
+  .lg i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
+  .lg .a { background: var(--blue); }
+  .lg .b { background: var(--late); clip-path: polygon(50% 0, 100% 100%, 0 100%); border-radius: 0; }
+  .lg .c { background: repeating-linear-gradient(135deg, var(--late) 0 2px, transparent 2px 4px); outline: 1px solid var(--late); }
+  .nt { overflow: auto; min-height: 0; flex: 1 1 auto; padding: 10px 14px 12px; border-bottom: 1px solid var(--line); display: grid; gap: 8px; background: var(--soft); }
+  .nt input, .nt select { width: 100%; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 0 8px; font-size: 13px; }
+  .nt .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .nt label { display: grid; gap: 3px; font-size: 11px; font-weight: 600; color: var(--body); }
+  .nt .bt { display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
+  .nt .bt span { flex: 1; font-size: 11.5px; color: var(--lateText); }
+  .nt .nth { display: grid; gap: 2px; } .nt .nth b { font-size: 13.5px; } .nt .nth span { font-size: 11.5px; color: var(--body); }
+  .nt .rq { color: var(--lateText); }
+  .nt .bad { border-color: #e5484d !important; outline: 1px solid #e5484d; }
+  .nt .fe { font-size: 11px; color: #e5484d; font-weight: 600; }
+  .nt .ro { display: flex; align-items: center; min-height: 32px; font-size: 13px; color: var(--body); font-weight: 500; }
+  .nt .small { font-size: 11px; color: var(--body); font-weight: 400; margin: 0; }
+  .nt .small b { color: var(--ink); }
+  .nt .hint { margin: 0; padding: 8px 10px; border-radius: 10px; background: var(--bg); font-size: 11.5px; color: var(--body); line-height: 1.4; }
+  .nt .hint b { color: var(--ink); font-size: 12.5px; }
+  .nt .guide { border-radius: 10px; background: var(--bg); padding: 6px 10px; font-size: 11.5px; color: var(--body); }
+  .nt .guide button { all: unset; cursor: pointer; display: flex; justify-content: space-between; width: 100%; font-weight: 600; color: var(--ink); }
+  .nt .guide ul { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 2px; } .nt .guide li.on { color: var(--ink); font-weight: 600; }
+  .nt .ck { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink); font-weight: 500; }
+  .nt .ck input { width: 16px; height: 16px; }
+  .nt .fld { display: grid; gap: 5px; } .nt .lab { font-size: 11px; font-weight: 600; color: var(--body); display: flex; flex-wrap: wrap; gap: 4px; align-items: baseline; }
+  .nt .links { margin-left: auto; display: flex; gap: 8px; } .nt .links button { all: unset; cursor: pointer; color: var(--blue); font-weight: 600; }
+  .nt .chips { display: flex; flex-wrap: wrap; gap: 5px; max-height: 108px; overflow: auto; padding: 2px; border-radius: 10px; }
+  .nt .chip { height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-size: 12px; font-weight: 500; cursor: pointer; }
+  .nt .chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .nt .seg { display: flex; flex-wrap: wrap; gap: 5px; }
+  .nt .seg button { height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-size: 12px; font-weight: 600; cursor: pointer; }
+  .nt .seg button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .nt input[type=date] { color-scheme: light dark; }
+  .ok-msg { padding: 6px 14px; font-size: 12px; color: var(--ok); font-weight: 600; }
   .meta { color: var(--body); font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px 10px; }
   .meta .lt { color: var(--lateText); font-weight: 600; }
   .due { margin-top: 8px; font-size: 12px; color: var(--body); }
@@ -145,6 +183,7 @@
   const ICON = {
     min: '<svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 7h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
     x: '<svg width="14" height="14" viewBox="0 0 14 14"><path d="M4 4l6 6M10 4l-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+    plus: '<svg width="14" height="14" viewBox="0 0 14 14"><path d="M7 2.5v9M2.5 7h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
     re: '<svg width="14" height="14" viewBox="0 0 14 14"><path d="M11.5 7a4.5 4.5 0 1 1-1.3-3.2M11.5 2v2.5H9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     out: '<svg width="14" height="14" viewBox="0 0 14 14"><path d="M8 2.5h3.5V6M11.5 2.5L6.5 7.5M10 8.5v3H2.5V4h3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     check: '<svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 6.3 L5 8.6 L9.6 3.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -200,7 +239,7 @@
   root.innerHTML = `<style>${CSS}</style><div class="ui"></div><div class="w roofw" hidden><div class="roof"></div></div>`;
   const ui = root.querySelector(".ui");
 
-  const state = { open: false, cat: true, data: null, error: null, at: 0, ask: null, busy: new Set(), err: null, pos: { corner: "br", x: 20, y: 20 } };
+  const state = { form: { open: false, err: {} }, okMsg: "", open: false, cat: true, data: null, error: null, at: 0, ask: null, busy: new Set(), err: null, pos: { corner: "br", x: 20, y: 20 } };
 
   function place() {
     const { corner, x, y } = state.pos;
@@ -235,6 +274,91 @@
     return { due, mins: due - now };
   }
 
+  // Point bar: on time (blue / green at target), done late (yellow), still late and open (yellow stripes).
+  function bar(d) {
+    const items = d.groups.flatMap((g) => g.items);
+    const sum = (f) => items.filter(f).reduce((a, t) => a + t.pts, 0);
+    const onTime = sum((t) => t.status === "done" && !t.doneLate);
+    const doneLate = sum((t) => t.status === "done" && t.doneLate);
+    const openLate = sum((t) => t.status !== "done" && t.late);
+    const scale = Math.max(d.target || 1, onTime + doneLate + openLate);
+    const w = (v) => `${Math.min(100, (v / scale) * 100)}%`;
+    const reached = onTime + doneLate >= d.target;
+    const lateTasks = items.filter((t) => t.status !== "done" && t.late).length;
+    return `<div class="bar" role="img" aria-label="${esc(T("barAria", pt(onTime), pt(doneLate), lateTasks))}">
+        <i class="${reached && !doneLate ? "ok" : ""}" style="width:${w(onTime)}"></i>
+        <i class="lt" style="left:${w(onTime)};width:${w(doneLate)}"></i>
+        <i class="ol" style="left:${w(onTime + doneLate)};width:${w(openLate)}"></i></div>
+      ${doneLate || openLate ? `<div class="lg"><span><i class="a"></i>${esc(T("lgOnTime", pt(onTime)))}</span>${doneLate ? `<span><i class="b"></i>${esc(T("lgDoneLate", pt(doneLate)))}</span>` : ""}${openLate ? `<span><i class="c"></i>${esc(T("lgOpenLate", lateTasks))}</span>` : ""}</div>` : ""}`;
+  }
+
+  // "Tạo task": the same form as on /tasks (labels come from the site in its language).
+  const LEVEL_LABEL = { C1: "Cấp 1", C2: "Cấp 2", C3: "Cấp 3", C4: "Cấp 4", C5: "Cấp 5", C6: "Cấp 6" };
+  const TIMES = Array.from({ length: (1050 - 480) / 15 + 1 }, (_, i) => 480 + i * 15);
+  const fill = (str, v) => String(str).replace(/\{(\w+)\}/g, (_, k) => (v[k] ?? ""));
+  // SLA as on the site: end rounded up to the full hour; outside 8:00-17:30 it is 24:00.
+  const dueOf = (end, start) => (start < 480 || end > 1050 ? 1440 : Math.ceil(end / 60) * 60);
+  function freshForm(d, keep = {}) {
+    const c = d?.create;
+    const leader = !!c?.leader;
+    const now = Math.min(1035, Math.max(480, Math.ceil(vnMinute() / 15) * 15));
+    return { open: false, name: "", store: "", goal: "", group: c?.groups?.[0] ?? "Execution", level: "C2", applyH: false,
+      assignees: leader ? [] : [d?.me?.id].filter(Boolean), day: d?.today ?? "", later: leader, start: now, end: Math.min(1050, now + 30),
+      repeat: "none", err: {}, busy: false, guide: false, ...keep };
+  }
+  function newForm(d) {
+    const c = d.create, L = c.labels, f = state.form, lv = d.levels || [];
+    const meeting = c.meetingGroups.includes(f.group);
+    const self = f.assignees.length === 1 && f.assignees[0] === d.me.id;
+    const levelMin = (code) => lv.find((l) => l.code === code)?.minutes ?? 15;
+    const opt = (v, label, cur) => `<option value="${esc(v)}" ${String(cur) === String(v) ? "selected" : ""}>${esc(label)}</option>`;
+    const req = '<b class="rq" aria-hidden="true">*</b>';
+    const errMsg = (k) => (f.err[k] ? `<span class="fe" role="alert">${esc(L.required)}</span>` : "");
+    let timeBlock = "";
+    if (f.later) {
+      timeBlock = `<p class="hint">${esc(self ? L.scheduleLaterNote : L.scheduleAssigneeNote)}<br>${esc(L.slaLater)}</p>`;
+    } else {
+      const free = f.level === "auto" || meeting;
+      const fin = free ? Number(f.end) : Number(f.start) + levelMin(f.level);
+      const due = dueOf(fin, Number(f.start));
+      timeBlock = `<div class="two">
+          <label>${esc(L.start)}<select data-x="start">${TIMES.slice(0, -1).map((m) => opt(m, hm(m), f.start)).join("")}</select></label>
+          <label>${esc(L.end)}${free ? `<select data-x="end" class="${f.err.time ? "bad" : ""}">${TIMES.filter((m) => m > Number(f.start)).map((m) => opt(m, hm(m), f.end)).join("")}</select>` : `<span class="ro">${esc(hm(fin))}</span>`}</label>
+        </div>
+        ${f.level === "auto" && !meeting ? `<p class="small">${esc(L.levelAuto)}: <b>${esc(LEVEL_LABEL[autoLevel(Number(f.end) - Number(f.start))] || "")}</b></p>` : ""}
+        ${!self ? `<p class="small">${esc(L.scheduleFixedNote)}</p>` : ""}
+        <p class="hint"><b>${esc(fill(L.slaPlanned, { t: hm(due) }))}</b><br>${esc(due >= 1440 ? L.slaAfterHours : fill(L.slaRule, { end: hm(fin) }))}</p>`;
+    }
+    return `<form class="nt" data-f novalidate>
+      <div class="nth"><b>${esc(L.newTitle)}</b><span>${esc(L.newSub)}</span></div>
+      ${c.suggestions?.length ? `<label>${esc(L.suggestion)}<select data-x="sugg"><option value="">${esc(L.suggestionNone)}</option>${c.suggestions.map((sg, i) => `<option value="${i}">${esc(sg.name)}</option>`).join("")}</select></label>` : ""}
+      <label><span>${esc(L.name)} ${req}</span><input data-x="name" name="name" maxlength="300" value="${esc(f.name)}" class="${f.err.name ? "bad" : ""}">${errMsg("name")}</label>
+      <label>${esc(L.store)}<select data-x="store">${opt("", L.storeNone, f.store)}${opt(c.allStores, L.storeAll, f.store)}${c.stores.map((x) => opt(x.id, x.label, f.store)).join("")}</select>
+        ${f.store === c.allStores ? `<span class="small">${esc(L.storeAllNote)}</span>` : ""}</label>
+      <label>${esc(L.goal)}<input data-x="goal" name="goal" maxlength="500" value="${esc(f.goal)}"></label>
+      <div class="two">
+        <label>${esc(L.group)}<select data-x="group">${c.groups.map((g) => opt(g, g, f.group)).join("")}</select></label>
+        <label>${esc(L.level)}${meeting ? `<span class="ro small">${esc(L.levelLark)}</span>` : `<select data-x="level">${!f.later ? opt("auto", L.levelAuto, f.level) : ""}${lv.map((l) => opt(l.code, `${LEVEL_LABEL[l.code]} · ${pt(l.points)} P`, f.level)).join("")}</select>`}</label>
+      </div>
+      <div class="guide"><button type="button" data-a="ntGuide" aria-expanded="${f.guide}">${esc(L.levelGuide)} <span aria-hidden="true">${f.guide ? "−" : "+"}</span></button>
+        ${f.guide ? `<ul>${lv.map((l) => `<li class="${l.code === f.level && !meeting ? "on" : ""}">${esc(fill(L.levelRow, { label: LEVEL_LABEL[l.code], m: l.minutes, p: pt(l.points) }))}</li>`).join("")}<li class="${meeting ? "on" : ""}">${esc(L.levelGuideLark)}</li></ul>` : ""}</div>
+      <label class="ck"><input type="checkbox" data-x="applyH" ${f.applyH ? "checked" : ""}> ${esc(L.applyH)}</label>
+      <div class="fld"><div class="lab">${esc(L.assignTo)} ${req} <span class="small">· ${esc(fill(L.selected, { n: f.assignees.length }))}</span>
+          <span class="links"><button type="button" data-a="asAll">${esc(L.assignAll)}</button>${!c.leader ? `<button type="button" data-a="asOthers">${esc(L.assignOthers)}</button>` : ""}<button type="button" data-a="asNone">${esc(L.assignNone)}</button></span></div>
+        <div class="chips ${f.err.assign ? "bad" : ""}">${c.people.map((x) => `<button type="button" class="chip ${f.assignees.includes(x.id) ? "on" : ""}" data-a="asOne" data-id="${esc(x.id)}" aria-pressed="${f.assignees.includes(x.id)}">${esc(x.name)}</button>`).join("")}</div>${errMsg("assign")}</div>
+      <label><span>${esc(L.date)} ${req}</span><input type="date" data-x="day" value="${esc(f.day)}" class="${f.err.day ? "bad" : ""}">${errMsg("day")}</label>
+      <div class="fld"><div class="lab">${esc(L.schedule)}</div><div class="seg">
+        <button type="button" data-a="ntLater" data-v="0" aria-pressed="${!f.later}" class="${!f.later ? "on" : ""}">${esc(self ? L.scheduleNow : L.scheduleFixed)}</button>
+        <button type="button" data-a="ntLater" data-v="1" aria-pressed="${f.later}" class="${f.later ? "on" : ""}">${esc(self ? L.scheduleLater : L.scheduleAssignee)}</button></div></div>
+      ${timeBlock}
+      <label>${esc(L.repeat)}<select data-x="repeat">${opt("none", L.repeatNone, f.repeat)}${opt("daily", L.repeatDaily, f.repeat)}${opt("weekly", L.repeatWeekly, f.repeat)}</select></label>
+      ${!self && f.assignees.length ? `<p class="hint">${esc(fill(L.assignNote, { n: f.assignees.length }))}</p>` : ""}
+      <div class="bt"><span role="alert">${esc(f.err.server || "")}</span><button type="button" class="btn" data-a="ntCancel">${esc(L.cancel)}</button><button class="btn pr" ${f.busy ? "disabled" : ""}>${esc(L.create)}</button></div>
+    </form>`;
+  }
+  // Level from the time slot length: same thresholds as levelFromMinutes on the site.
+  const autoLevel = (m) => (m <= 15 ? "C2" : m <= 30 ? "C3" : m <= 60 ? "C4" : m <= 90 ? "C5" : "C6");
+
   function render() {
     const d = state.data;
     const wrap = `<div class="w">`;
@@ -263,16 +387,18 @@
       body = `<div class="msg">…</div>`;
     } else {
       const s = d.summary;
-      const ratio = d.target ? s.earned / d.target : 0;
       const nd = nextDue(d);
-      body += `<div class="sm">
+      if (!state.form.open) body += `<div class="sm">
         <div class="row"><div class="big">${esc(pt(s.earned))} <span>/ ${esc(d.target)} P</span></div>
-          <div class="meta">${esc(T("plan", pt(s.plan)))}</div></div>
-        <div class="bar"><i class="${ratio >= 1 ? "ok" : ""}" style="width:${Math.min(100, ratio * 100)}%"></i></div>
+          <div class="meta">${esc(T("plan", pt(s.plan)))}${d.sample ? `<span class="tag">${esc(T("sample"))}</span>` : ""}</div></div>
+        ${bar(d)}
         <div class="meta"><span>${esc(T("doneOf", s.done, s.n))}</span>${s.late ? `<span class="lt">&#9670; ${esc(T("late", s.late))}</span>` : ""}</div>
         ${nd ? `<div class="due">${esc(T("nextDue", ""))}<b>${esc(hm(nd.due))}</b> · ${nd.mins > 0 ? esc(T("left", nd.mins >= 60 ? `${Math.floor(nd.mins / 60)}h${pad(nd.mins % 60)}` : `${nd.mins}'`)) : `<span class="od">${esc(T("overdue"))}</span>`}</div>` : ""}
       </div>`;
+      if (state.form.open && !d.checkedOut && d.create) body += newForm(d);
+      if (state.okMsg) body += `<div class="ok-msg" role="status">${esc(state.okMsg)}</div>`;
       if (!d.workday) body += `<div class="msg">${esc(T("notWorkday"))}</div>`;
+      else if (state.form.open) { /* the form takes the space of the list */ }
       else if (!s.n) body += `<div class="msg">${esc(T("noTasks"))}</div>`;
       else {
         const now = vnMinute();
@@ -303,11 +429,13 @@
     // Keep the list where the person scrolled it, and keep focus on the box they used.
     const prevTop = ui.querySelector(".ls")?.scrollTop ?? 0;
     const focusKey = root.activeElement?.dataset?.k;
+    const focusField = root.activeElement?.closest?.("[data-f]") ? root.activeElement.dataset?.x : null;
     const enter = state.enter;
     state.enter = false;
     ui.innerHTML = `${wrap}<div class="pw${state.cat ? "" : " nocat"}"><div class="p${enter ? " enter" : ""}" role="dialog" aria-label="${esc(T("name"))}">
       <div class="hd" data-drag>
-        <div class="t">${esc(T("today"))}<small>${esc(day)}</small>${d && d.sample ? `<span class="tag">${esc(T("sample"))}</span>` : ""}</div>
+        <div class="t">${esc(T("today"))}<small>${esc(day)}</small></div>
+        ${d && !d.checkedOut ? `<button class="ib" data-a="ntOpen" title="${esc(T("newTask"))}" aria-label="${esc(T("newTask"))}">${ICON.plus}</button>` : ""}
         <button class="ib" data-a="refresh" title="${esc(T("refresh"))}" aria-label="${esc(T("refresh"))}">${ICON.re}</button>
         <button class="ib" data-a="collapse" title="${esc(T("collapse"))}" aria-label="${esc(T("collapse"))}">${ICON.min}</button>
         <button class="ib" data-a="hide" title="${esc(T("hideSite"))}" aria-label="${esc(T("hideSite"))}">${ICON.x}</button>
@@ -320,6 +448,11 @@
     const ls = ui.querySelector(".ls");
     if (ls && !enter) ls.scrollTop = prevTop;
     if (focusKey) ui.querySelector(`.cb[data-k="${window.CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
+    if (focusField) {
+      const n = ui.querySelector(`[data-f] [data-x="${focusField}"]`);
+      n?.focus({ preventScroll: true });
+      if (n?.setSelectionRange && (n.type === "text" || !n.type)) n.setSelectionRange(n.value.length, n.value.length);
+    }
     roofOn();
   }
   const toMin = (s) => (s === "24:00" ? 1440 : Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5)));
@@ -453,6 +586,9 @@
         kc = null;
         key = "";
       },
+      cheer() {
+        if (on && kc) say(T("catNewTask"), 2000);
+      },
       // A task was done: a fish drops onto the roof and the cat eats it.
       async eat(points) {
         if (!on || !kc) return;
@@ -532,10 +668,83 @@
     if (a === "expand") { state.open = true; state.enter = true; save(); render(); load(false); }
     else if (a === "collapse") { state.open = false; save(); render(); }
     else if (a === "refresh") load(true);
+    else if (a === "ntOpen") {
+      if (state.form.open) state.form.open = false;
+      else state.form = freshForm(state.data, { open: true });
+      render();
+      if (state.form.open) ui.querySelector('[data-f] [name="name"]')?.focus();
+    } else if (a === "ntCancel") { state.form.open = false; render(); }
+    else if (a === "ntGuide") { state.form.guide = !state.form.guide; render(); }
+    else if (a === "ntLater") {
+      state.form.later = b.dataset.v === "1";
+      if (state.form.later && state.form.level === "auto") state.form.level = "C2";
+      render();
+    } else if (a === "asOne") {
+      const id = b.dataset.id, as = state.form.assignees;
+      state.form.assignees = as.includes(id) ? as.filter((x) => x !== id) : [...as, id];
+      state.form.err.assign = false;
+      render();
+    } else if (a === "asAll") { state.form.assignees = state.data.create.people.map((x) => x.id); render(); }
+    else if (a === "asOthers") { state.form.assignees = state.data.create.people.map((x) => x.id).filter((x) => x !== state.data.me.id); render(); }
+    else if (a === "asNone") { state.form.assignees = []; render(); }
     else if (a === "open") chrome.runtime.sendMessage({ type: "open", path: "/tasks" });
     else if (a === "signin") chrome.runtime.sendMessage({ type: "open", path: "/login" });
     else if (a === "tick") doTick(b.dataset.k);
     else if (a === "hide") hideHere();
+  });
+  // Text fields update quietly; choices that change the form redraw it.
+  root.addEventListener("input", (e) => {
+    const n = e.target, k = n.dataset?.x;
+    if (!k || !n.closest?.("[data-f]")) return;
+    if (k === "name" || k === "goal") {
+      state.form[k] = n.value;
+      if (k === "name") state.form.err.name = false;
+    }
+  });
+  root.addEventListener("change", (e) => {
+    const n = e.target, k = n.dataset?.x, f = state.form;
+    if (!k || !n.closest?.("[data-f]")) return;
+    if (k === "sugg") {
+      const sg = state.data.create.suggestions[Number(n.value)];
+      if (sg) Object.assign(f, { name: sg.name, group: state.data.create.groups.includes(sg.group) ? sg.group : state.data.create.groups[0], level: sg.level, applyH: !!sg.applyH });
+    } else if (k === "applyH") f.applyH = n.checked;
+    else if (k === "start") {
+      f.start = Number(n.value);
+      if (Number(f.end) <= f.start) f.end = Math.min(1050, f.start + 30);
+    } else if (k === "end") f.end = Number(n.value);
+    else if (k === "name" || k === "goal") return;
+    else f[k] = n.value;
+    if (k === "day") f.err.day = false;
+    render();
+  });
+  root.addEventListener("submit", async (e) => {
+    if (!e.target.matches?.("[data-f]")) return;
+    e.preventDefault();
+    const f = state.form, c = state.data.create;
+    const meeting = c.meetingGroups.includes(f.group);
+    f.err = { name: !f.name.trim(), assign: !f.assignees.length, day: !f.day, time: !f.later && (f.level === "auto" || meeting) && Number(f.end) <= Number(f.start) };
+    if (Object.values(f.err).some(Boolean)) return render();
+    const effLevel = meeting ? "LARK" : f.level === "auto" && f.later ? "C2" : f.level;
+    const task = {
+      name: f.name.trim(), storeId: f.store || null, group: f.group, level: effLevel, applyH: f.applyH, day: f.day,
+      start: f.later ? null : Number(f.start),
+      end: !f.later && (effLevel === "auto" || effLevel === "LARK") ? Number(f.end) : null,
+      repeat: f.repeat, assignees: f.assignees, goal: f.goal.trim(),
+    };
+    f.busy = true;
+    render();
+    const r = await chrome.runtime.sendMessage({ type: "create", task }).catch(() => null);
+    f.busy = false;
+    if (r?.ok) {
+      state.form = freshForm(state.data, { open: false });
+      state.okMsg = T("ntCreated");
+      setTimeout(() => { state.okMsg = ""; render(); }, 2500);
+      await load(true);
+      roofCat.cheer();
+    } else {
+      f.err = { server: r?.error === "forbidden" ? T("signin") : T("saveFail") };
+      render();
+    }
   });
   root.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && state.open) { state.open = false; save(); render(); }

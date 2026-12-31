@@ -78,7 +78,7 @@ running Planning, Execution (checklist, SLA) and Report, plus career path / L&D.
   Browser extension "TTVH2 Công việc" (`extension/`, Chrome/Edge MV3, installed from a file, guide on `/tasks/extension`):
   corner widget on every site (Point vs target, next deadline, tasks by deadline, tick in place) + toolbar badge.
   It calls `/api/ext/day` and `/api/ext/status` (`src/lib/tasks/ext.ts`) with the person's own sign-in cookie and the
-  `x-ttvh2-ext` header; ticks go through `setStatus`, same checks as /tasks. After changing `extension/`, bump the
+  `x-ttvh2-ext` header; ticks go through `setStatus`, "Tạo task" through `createTasks` (`/api/ext/task`), same checks as /tasks. After changing `extension/`, bump the
   manifest version and run `npm run ext:pack` (rebuilds `public/downloads/ttvh2-cong-viec.zip`).
 - `/metrics`: metric dictionary for the weekly report (internal roles only), generated into
   `src/lib/metric-dictionary.ts` by `scripts/metrics/build_dictionary.py` from the Director's

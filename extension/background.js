@@ -75,10 +75,28 @@ async function tick(day, key, done, lateReason) {
   }
 }
 
+async function create(task) {
+  const { site } = await settings();
+  try {
+    const res = await fetch(`${site}/api/ext/task`, {
+      method: "POST",
+      headers: { ...HEADER, "content-type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(task),
+    });
+    const r = await res.json().catch(() => ({ ok: false, error: "generic" }));
+    if (r.ok) await fetchDay(true);
+    return r;
+  } catch {
+    return { ok: false, error: "offline" };
+  }
+}
+
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   (async () => {
     if (msg.type === "day") return reply(await fetchDay(!!msg.force));
     if (msg.type === "tick") return reply(await tick(msg.day, msg.key, msg.done, msg.lateReason));
+    if (msg.type === "create") return reply(await create(msg.task));
     if (msg.type === "settings") return reply(await settings());
     if (msg.type === "messages") return reply(await messages(msg.locale));
     if (msg.type === "open") {
